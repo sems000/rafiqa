@@ -1,0 +1,19 @@
+{
+  "name": "rafiqa-native",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rafiqa Android shell (Capacitor) around the same web build that runs on the site.",
+  "scripts": {
+    "sync-web": "node scripts/sync-web.js",
+    "sync": "npm run sync-web && cap sync android",
+    "open": "cap open android",
+    "apk:debug": "npm run sync && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1"
+  }
+}
