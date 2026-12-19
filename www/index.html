@@ -218,6 +218,14 @@ function noticeText(){
   v = (v === null || v === undefined) ? '' : String(v);
   return v.trim().length > 200 ? v : PRIVACY_TEXT;
 }
+function viewDisabled(){
+  return '<div class="sheet"><div class="hd"><h1>الحساب متوقف</h1>' +
+    '<div class="sub">الحساب ده متوقف من المشرف</div></div>' +
+    '<main class="wrap" style="padding-top:10px">' +
+    '<div class="card"><p style="font-size:14px;line-height:1.9;margin:0">الحساب متوقف دلوقتي، ومش هتقدر تكملي في التطبيق. بياناتك محفوظة زي ما هي. لو ده مش متوقع، كلمي المشرف.</p></div>' +
+    '<button class="btn sm ghost" style="margin-top:12px" data-a="auth-out">خروج</button>' +
+    '</main></div>';
+}
 function viewNoticeGate(){
   return '<div class="sheet"><div class="hd"><h1>إشعار محدّث</h1>' +
     '<div class="sub">اتغير الإشعار، اقرايه ووافقي تاني عشان تكملي</div></div>' +
@@ -405,8 +413,10 @@ function save(){
 /* ---- إعدادات البانل: مفاتيح الميزات والنصوص ---- */
 function cfgOn(key){
   var acc = (S.cfg && S.cfg.acc) || {};
-  if(acc[key] === false) return false;
   var g = (S.cfg && S.cfg.flags) || {};
+  /* تخصيص الحساب بيقفل بس. مفيش «تشغيل» لحساب لو المشرف قافلها للكل،
+     وأي صف قديم فيه true مش بيثبّت الميزة بعد ما المشرف يقفلها. */
+  if(acc[key] === false) return false;
   return g[key] !== false;
 }
 function T(key, dflt){
@@ -610,6 +620,8 @@ function render(){
   } else if(S.ui.urging){
     app.innerHTML = viewUrge();
     if(typeof startUrge === 'function') startUrge();
+  } else if(S.disabled){
+    app.innerHTML = viewDisabled();
   } else if(!noticeOk()){
     app.innerHTML = viewNoticeGate();
   } else if(S.ui.screen === 'block'){
@@ -2950,11 +2962,12 @@ var ROLE_TRIES = 0;
 function loadMyRole(){
   if(!SB.user || !cloudOn()) return;
   sb().then(function(c){
-    return c.from('profiles').select('role,allow_admin_view').eq('id', SB.user.id).maybeSingle();
+    return c.from('profiles').select('role,allow_admin_view,disabled').eq('id', SB.user.id).maybeSingle();
   }).then(function(r){
     if(r && r.data){
       SB.role = r.data.role || 'user';
       S.acct.allowAdminView = r.data.allow_admin_view !== false;
+      S.disabled = !!r.data.disabled;
       render();
     } else if(ROLE_TRIES < 4){
       ROLE_TRIES++; setTimeout(loadMyRole, 1200);
@@ -3032,8 +3045,13 @@ function doAuth(){
     }
     return c.auth.signInWithPassword({email:mail, password:pass}).then(function(res){
       if(res.error) throw res.error;
-      SB.user = {id:res.data.user.id, email:res.data.user.email};
-      logAppOpen();
+      return c.from('profiles').select('disabled').eq('id', res.data.user.id).maybeSingle().then(function(p){
+        if(p && p.data && p.data.disabled){
+          return c.auth.signOut().then(function(){ throw new Error('disabled'); });
+        }
+        SB.user = {id:res.data.user.id, email:res.data.user.email};
+        logAppOpen();
+      });
     });
   }).then(function(){
     S.ui.screen = null; S.ui.tab = 'home'; save();
@@ -3042,9 +3060,11 @@ function doAuth(){
   }).then(function(){ render(); toast('تمام، حسابك شغال'); })
   .catch(function(e){
     var m = String((e && e.message) || '');
-    toast(m === 'confirm'
-      ? 'الحساب اتعمل بس محتاج تأكيد الإيميل، وده مش شغال دلوقتي'
-      : 'مش عارف أدخلك. اتأكدي من الإيميل وكلمة السر');
+    toast(m === 'disabled'
+      ? 'الحساب ده متوقف. كلمي المشرف.'
+      : (m === 'confirm'
+        ? 'الحساب اتعمل بس محتاج تأكيد الإيميل، وده مش شغال دلوقتي'
+        : 'مش عارف أدخلك. اتأكدي من الإيميل وكلمة السر'));
   });
 }
 function doSignOut(){
@@ -3600,7 +3620,12 @@ function admDaySave(){
 function admAccSave(){
   var id = ADM.sel; if(!id) return;
   var flags = {};
-  FEATURES.forEach(function(f){ var el = document.getElementById('acc-' + f.k); flags[f.k] = !!(el && el.checked); });
+  FEATURES.forEach(function(f){
+    var el = document.getElementById('acc-' + f.k);
+    var on = !!(el && el.checked);
+    /* بنكتب القفل بس: مفتوح = بيتبع الإعداد العام */
+    if(!on) flags[f.k] = false;
+  });
   ADM.busy = true; render();
   sb().then(function(c){
     return c.from('account_flags').upsert({user_id:id, flags:flags, updated_at:new Date().toISOString()}, {onConflict:'user_id'});
@@ -3747,10 +3772,12 @@ function viewAdmin(){
         '<button class="btn sm" data-a="adm-day-save">' + (ADM.busy ? 'بيحفظ…' : 'حفظ اليوم') + '</button></div>';
 
       var afl = d.flags || {};
+      var gfl = (ADM.cfg && ADM.cfg.flags) || {};
       h += '<div class="card" style="margin-top:10px"><b style="font-size:14px">ميزات الحساب ده</b>' +
-        '<p class="muted" style="font-size:11.5px;margin:4px 0 6px">ده بيسيب باقي الحسابات زي ما هي.</p>' +
+        '<p class="muted" style="font-size:11.5px;margin:4px 0 6px">ده بيسيب باقي الحسابات زي ما هي. المفتوح هنا معناه شغالة للحساب ده.</p>' +
         FEATURES.map(function(f){
-          var on = afl[f.k] !== false;
+          var gv = gfl[f.k] !== false;
+          var on = (afl[f.k] === false) ? false : gv;
           return '<div class="list-item"><span style="font-size:13px">' + f.l + '</span>' +
             '<input type="checkbox" id="acc-' + f.k + '"' + (on ? ' checked' : '') + ' style="width:20px;height:20px"/></div>';
         }).join('') +
