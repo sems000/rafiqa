@@ -382,6 +382,34 @@ function save(){
   catch(e){ toast('مساحة التخزين اتملت — امسحي صورة قديمة من التقدم'); }
   if(typeof syncSoon === 'function') syncSoon();
 }
+/* ---- إعدادات البانل: مفاتيح الميزات والنصوص ---- */
+function cfgOn(key){
+  var acc = (S.cfg && S.cfg.acc) || {};
+  if(acc[key] === false) return false;
+  var g = (S.cfg && S.cfg.flags) || {};
+  return g[key] !== false;
+}
+function T(key, dflt){
+  var t = (S.cfg && S.cfg.texts) || {};
+  return (t[key] && String(t[key]).trim()) ? String(t[key]) : dflt;
+}
+function pullCfg(){
+  if(!cloudOn() || !SB.user) return Promise.resolve();
+  return sb().then(function(c){
+    return Promise.all([
+      c.from('app_config').select('flags,texts').eq('id', 1).maybeSingle(),
+      c.from('account_flags').select('flags').eq('user_id', SB.user.id).maybeSingle(),
+      c.from('app_messages').select('id,body,at').eq('user_id', SB.user.id).is('seen_at', null).order('at', {ascending:false}).limit(5)
+    ]);
+  }).then(function(res){
+    S.cfg = S.cfg || {};
+    S.cfg.flags = (res[0] && res[0].data && res[0].data.flags) || {};
+    S.cfg.texts = (res[0] && res[0].data && res[0].data.texts) || {};
+    S.cfg.acc = (res[1] && res[1].data && res[1].data.flags) || {};
+    S.msgs = (res[2] && res[2].data) || [];
+    save(); render();
+  }).catch(function(){});
+}
 function latestWeight(){
   if(S.weights.length) return S.weights[S.weights.length-1].kg;
   return S.profile ? S.profile.weight : 0;
@@ -598,10 +626,11 @@ function render(){
 }
 
 function viewHeader(){
+  var appName = T('app_name', 'رفيقة');
   var t = targets(S.profile, latestWeight());
   var tab = S.ui.tab || 'home';
   var titles = {home:'النهارده', plan:'خطة الأكل', move:'التمرين', progress:'التقدم', profile:'حسابي'};
-  return '<div class="hd"><div class="row between"><h1>رفيقة</h1>' +
+  return '<div class="hd"><div class="row between"><h1>' + esc(appName) + '</h1>' +
     '<span class="pill rose">' + fmt(t.kcal) + ' سعرة/يوم</span></div>' +
     '<div class="sub">' + titles[tab] + '</div></div>';
 }
@@ -617,7 +646,12 @@ function viewNav(){
   var items = [
     {t:'home', l:'النهارده'}, {t:'plan', l:'الخطة'}, {t:'move', l:'تمرين'},
     {t:'progress', l:'التقدم'}, {t:'profile', l:'حسابي'}
-  ];
+  ].filter(function(i){
+    if(i.t === 'plan') return cfgOn('diet');
+    if(i.t === 'move') return cfgOn('workout');
+    if(i.t === 'progress') return cfgOn('progress');
+    return true;
+  });
   return '<nav class="nav">' + items.map(function(i){
     return '<button data-a="tab" data-t="'+i.t+'" class="'+(tab===i.t?'on':'')+'">' +
       '<span class="ic"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+ic[i.t]+'</svg></span>'+i.l+'</button>';
@@ -779,17 +813,24 @@ function viewHome(){
     '<div><b>'+fmt(today.totals.c)+'</b><span>كارب (هدف '+t.carbs+')</span></div>' +
     '<div><b>'+fmt(today.totals.f)+'</b><span>دهون (هدف '+t.fat+')</span></div></div></div>';
 
-  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">مياه النهارده</h3>' +
+  if(cfgOn('water')) h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">مياه النهارده</h3>' +
     '<div class="row between" style="margin-bottom:8px"><span class="muted" style="font-size:13px">'+cups+' من 8 كبايات · هدف '+fmt(t.water)+' مل</span>' +
     '<span class="pill">'+Math.round(cups/8*100)+'%</span></div>' +
     '<div class="wm">' + [0,1,2,3,4,5,6,7].map(function(i){
       return '<button data-a="water" data-i="'+i+'" class="'+(i<cups?'on':'')+'" aria-label="كوب مية"><svg viewBox="0 0 24 24" width="18" height="18" fill="'+(i<cups?'#8FBEE8':'none')+'" stroke="#8FBEE8" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.5s6 6.4 6 10.4a6 6 0 0 1-12 0c0-4 6-10.4 6-10.4Z"/></svg></button>';
     }).join('') + '</div></div>';
 
-  h += '<div class="card"><div class="row between"><div><div style="font-size:15px;font-weight:700">حاسة بإيه؟</div>' +
+  if((S.msgs || []).length){
+    var mm = S.msgs[0];
+    h += '<div class="card" style="border-color:#E9DCD5;background:#FFF9F4">' +
+      '<div class="muted" style="font-size:11px;margin-bottom:4px">رسالة من المشرفة</div>' +
+      '<div style="font-size:13.5px;line-height:1.9">' + esc(mm.body) + '</div>' +
+      '<button class="btn sm ghost" style="margin-top:8px" data-a="msg-ok" data-v="' + esc(mm.id) + '">تم</button></div>';
+  }
+  if(cfgOn('feel')) h += '<div class="card"><div class="row between"><div><div style="font-size:15px;font-weight:700">' + esc(T('feel_title','حاسة بإيه؟')) + '</div>' +
       '<div class="muted" style="font-size:12px;margin-top:2px">اكتبي إحساسك ونشوف الاحتمالات الشائعة</div></div>' +
       '<button class="btn sm" data-a="feel-open">افتحي</button></div></div>';
-  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">أكل النهارده</h3>' +
+  if(cfgOn('diet')) h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">أكل النهارده</h3>' +
     today.meals.map(function(m){
       var tt = mealTotals(m);
       return '<div class="meal"><h4>'+m.meal.name+'<em>'+fmt(tt.kcal)+' سعرة</em></h4>' +
@@ -897,7 +938,7 @@ function viewProgress(){
       }).join('') + '</div>';
   }
 
-  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:4px">صور تقدم</h3>' +
+  if(cfgOn('photos')) h += '<div class="card"><h3 style="font-size:16px;margin-bottom:4px">صور تقدم</h3>' +
     '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center">' +
       '<button class="btn sm ghost" data-a="cam-start">صورة بالكاميرا</button>' +
       '<label class="btn sm ghost" style="margin:0;cursor:pointer">من المعرض<input id="pp-file" type="file" accept="image/*" style="display:none"/></label>' +
@@ -961,7 +1002,7 @@ function viewProfile(){
     '<p class="muted" style="font-size:12.5px;margin-top:10px">حرق أساسي '+fmt(t.bmr)+' · حرق كلي '+fmt(t.tdee)+' سعرة.</p></div>';
 
   if(!inShell()){
-    h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">يومياتي</h3>' +
+    if(cfgOn('journal')) h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">يومياتي</h3>' +
       '<p class="muted" style="font-size:12.5px;margin-bottom:8px">اكتبي عن يومك في سطور قصيرة. بتتحفظ على حسابك.</p>' +
       '<button class="btn sm" data-a="jrn-open">افتحي اليوميات</button></div>';
     h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">تثبيت التطبيق</h3>' +
@@ -1007,7 +1048,7 @@ function feelState(){
 }
 function viewFeel(){
   var f = feelState();
-  var h = '<div class="sheet"><div class="hd"><div class="row between"><h1>حاسة بإيه؟</h1>' +
+  var h = '<div class="sheet"><div class="hd"><div class="row between"><h1>' + esc(T('feel_title','حاسة بإيه؟')) + '</h1>' +
     '<button class="btn sm ghost" data-a="feel-back">رجوع</button></div>' +
     '<div class="sub">احتمالات شائعة، مش تشخيص</div></div><main class="wrap" style="padding-bottom:40px">';
 
@@ -1074,6 +1115,7 @@ function feelGo(){
   var txt = String(f.text || '').trim();
   if(txt.length < 12){ f.err = 'اكتبي شوية تفاصيل أكتر عشان نقدر نساعد.'; render(); return; }
   if(!SB.user){ toast('الخاصية دي محتاجة حساب'); return; }
+  if(!cfgOn('ai')){ f.err = 'المساعد مقفول دلوقتي. جرّبي تاني بعدين.'; render(); return; }
   f.busy = true; f.err = ''; render();
   sb().then(function(c){
     return c.functions.invoke('ai', {body:{mode:'feel', context:{
@@ -1744,6 +1786,24 @@ function onAction(a, el){
     case 'parse-go': parseGo(); break;
     case 'parse-mic': startParseMic(); break;
     case 'parse-confirm': parseConfirm(); break;
+    case 'msg-ok': (function(){
+        var id = el.dataset.v;
+        S.msgs = (S.msgs || []).filter(function(m){ return m.id !== id; });
+        save(); render();
+        sb().then(function(c){ return c.from('app_messages').update({seen_at: new Date().toISOString()}).eq('id', id); }).catch(function(){});
+      })(); break;
+    case 'adm-cfg': ADM.page = 'cfg'; ADM.cfg = null; loadAdminCfg(); render(); break;
+    case 'adm-cfg-back': ADM.page = null; render(); break;
+    case 'adm-cfg-save': admSaveCfg(); break;
+    case 'adm-logs': ADM.page = 'logs'; ADM.logs = null; loadAdminLogs(); render(); break;
+    case 'adm-logs-back': ADM.page = null; render(); break;
+    case 'adm-filter': ADM.filter = el.dataset.v; render(); break;
+    case 'adm-new': ADM.newAcc = true; ADM.err = ''; render(); break;
+    case 'adm-new-go': admCreateAccount(); break;
+    case 'adm-made-ok': ADM.made = null; render(); break;
+    case 'adm-msg-send': admSendMsg(); break;
+    case 'adm-day-save': admDaySave(); break;
+    case 'adm-acc-save': admAccSave(); break;
     case 'feel-open': S.ui.screen = 'feel'; save(); render(); break;
     case 'feel-back': S.ui.screen = null; S.ui.tab = 'home'; save(); render(); break;
     case 'feel-again': S.ui.feel = {text:'', where:[], flags:[], busy:false, res:null, err:''}; save(); render(); break;
@@ -2936,9 +2996,10 @@ function bootCloud(){
       });
     }catch(e){}
     logAppOpen();
+    pullCfg();
     setTimeout(recFlushQueue, 3000);
-    return pullAll().then(function(){ return pushAll(false); }).then(function(){ render(); });
-  }).catch(function(){ SB.ready = true; render(); });
+    return pullAll().then(function(){ pullCfg(); return pushAll(false); }).then(function(){ render(); });
+  }).catch(function(){ SB.ready = true; if(SB.user) pullCfg(); render(); });
 }
 if(typeof window !== 'undefined'){
   window.addEventListener('online', function(){ if(SB.user) pushAll(false); else bootCloud(); });
@@ -2971,8 +3032,8 @@ function doAuth(){
       logAppOpen();
     });
   }).then(function(){
-    S.ui.screen = null; S.ui.tab = 'profile'; save();
-    return pullAll().then(function(){ return pushAll(false); });
+    S.ui.screen = null; S.ui.tab = 'home'; save();
+    return pullCfg().then(function(){ return pullAll(); }).then(function(){ return pushAll(false); });
   }).then(function(){ render(); toast('تمام، حسابك شغال'); })
   .catch(function(e){
     var m = String((e && e.message) || '');
@@ -3934,10 +3995,12 @@ function openAdminUser(id){
       c.from('workout_logs').select('log_date,slot,minutes,week').eq('user_id', id).order('log_date', {ascending:false}).limit(20),
       c.from('private_profiles').select('*').eq('user_id', id).maybeSingle(),
       c.from('private_days').select('log_date,clean').eq('user_id', id).order('log_date', {ascending:false}).limit(30),
-      c.from('journal_entries').select('log_date,body').eq('user_id', id).order('log_date', {ascending:false}).limit(20),
+      c.from('journal_entries').select('id,at,kind,body').eq('user_id', id).order('at', {ascending:false}).limit(30),
       c.from('admin_access_log').insert({admin_id: SB.user.id, viewed_user_id: id, action:'view_profile'}),
       c.from('camera_requests').select('id,status,requested_at,responded_at').eq('user_id', id).order('requested_at', {ascending:false}).limit(1),
-      c.from('feel_checks').select('at,feels,where_places,flags,urgent').eq('user_id', id).order('at', {ascending:false}).limit(10)
+      c.from('feel_checks').select('at,feels,where_places,flags,urgent').eq('user_id', id).order('at', {ascending:false}).limit(10),
+      c.from('app_messages').select('id,body,at,seen_at').eq('user_id', id).order('at', {ascending:false}).limit(10),
+      c.from('account_flags').select('flags').eq('user_id', id).maybeSingle()
     ]);
   }).then(function(res){
     ADM.detail = {
@@ -3945,7 +4008,9 @@ function openAdminUser(id){
       meas: res[3].data || [], days: res[4].data || [], wlogs: res[5].data || [],
       priv: res[6].data, pdays: res[7].data || [], journal: res[8].data || [],
       cam: res[10] ? (res[10].data || []) : [],
-      feels: res[11] ? (res[11].data || []) : []
+      feels: res[11] ? (res[11].data || []) : [],
+      msgs: res[12] ? (res[12].data || []) : [],
+      flags: (res[13] && res[13].data && res[13].data.flags) || {}
     };
     render();
     loadAdminLog();
@@ -4060,8 +4125,181 @@ function admDelete(){
       render(); loadAdminLog();
     }).catch(function(){ toast('مش قادر يمسح الحساب'); });
 }
+var FEATURES = [
+  {k:'diet', l:'خطة الأكل'}, {k:'workout', l:'التمرين'}, {k:'progress', l:'التقدم'},
+  {k:'water', l:'المياه'}, {k:'journal', l:'اليوميات'}, {k:'feel', l:'حاسة بإيه'},
+  {k:'private', l:'المساحة الخاصة'}, {k:'photos', l:'صور التقدم'}, {k:'ai', l:'مساعد الذكاء الاصطناعي'}
+];
+var TEXTKEYS = [
+  {k:'app_name', l:'اسم التطبيق', d:'رفيقة'},
+  {k:'feel_title', l:'عنوان «حاسة بإيه»', d:'حاسة بإيه؟'}
+];
+function admSaveCfg(){
+  var flags = {}, texts = {};
+  FEATURES.forEach(function(f){
+    var el = document.getElementById('cfg-' + f.k);
+    flags[f.k] = !!(el && el.checked);
+  });
+  TEXTKEYS.forEach(function(t){
+    var el = document.getElementById('txt-' + t.k);
+    var v = el ? String(el.value || '').trim() : '';
+    if(v) texts[t.k] = v;
+  });
+  ADM.busy = true; render();
+  sb().then(function(c){
+    return c.from('app_config').update({flags:flags, texts:texts, updated_at:new Date().toISOString()}).eq('id',1).select('id');
+  }).then(function(res){
+    if(res.error) throw res.error;
+    if(!res.data || !res.data.length) throw new Error('no row');
+    return sb().then(function(c){
+      return c.from('admin_access_log').insert({admin_id: SB.user.id, viewed_user_id: SB.user.id, action:'app_config', detail: JSON.stringify(flags)});
+    });
+  }).then(function(){
+    ADM.busy = false; toast('الإعدادات اتحفظت'); loadAdminCfg();
+  }).catch(function(){ ADM.busy = false; toast('مش قادر أحفظ الإعدادات'); render(); });
+}
+function loadAdminCfg(){
+  if(!SB.user || SB.role !== 'admin') return;
+  sb().then(function(c){ return c.from('app_config').select('flags,texts').eq('id',1).maybeSingle(); })
+    .then(function(res){
+      ADM.cfg = (res.data || {flags:{}, texts:{}});
+      render();
+    }).catch(function(){ ADM.cfg = {flags:{}, texts:{}}; render(); });
+}
+function viewAdminCfg(){
+  var f = (ADM.cfg && ADM.cfg.flags) || {}, tx = (ADM.cfg && ADM.cfg.texts) || {};
+  var h = '<div class="sheet"><div class="hd"><div class="row between"><h1>إعدادات التطبيق</h1>' +
+    '<button class="btn sm ghost" data-a="adm-cfg-back">رجوع</button></div>' +
+    '<div class="sub">قفل أي ميزة لكل الحسابات، أو غيّر نص — من غير نسخة جديدة</div></div>' +
+    '<main class="wrap" style="padding-top:6px;padding-bottom:40px">';
+  h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">الميزات</h3>' +
+    '<p class="muted" style="font-size:11.5px;margin-bottom:8px">المفتوح = ظاهر ليها. المقفول = بيتشال من الشاشة على طول.</p>' +
+    FEATURES.map(function(x){
+      var on = f[x.k] !== false;
+      return '<div class="list-item"><span style="font-size:13.5px">' + x.l + '</span>' +
+        '<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="cfg-' + x.k + '"' + (on ? ' checked' : '') + ' style="width:20px;height:20px"/></label></div>';
+    }).join('') + '</div>';
+  h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">النصوص</h3>' +
+    TEXTKEYS.map(function(t){
+      return '<div class="field"><label>' + t.l + '</label><input id="txt-' + t.k + '" value="' + esc(tx[t.k] || '') + '" placeholder="' + esc(t.d) + '"/></div>';
+    }).join('') + '</div>';
+  h += '<button class="btn" style="margin-top:8px" data-a="adm-cfg-save">' + (ADM.busy ? 'بحفظ…' : 'احفظ') + '</button>';
+  h += '</main></div>';
+  return h;
+}
+function loadAdminLogs(){
+  if(!SB.user || SB.role !== 'admin') return;
+  sb().then(function(c){
+    return c.from('admin_access_log').select('admin_id,viewed_user_id,action,detail,at').order('at', {ascending:false}).limit(200);
+  }).then(function(res){
+    ADM.logs = res.data || [];
+    render();
+  }).catch(function(){ ADM.logs = []; render(); });
+}
+function viewAdminLogs(){
+  var rows = ADM.logs || [], nm = {};
+  (ADM.rows || []).forEach(function(r){ nm[r.id] = r.name || r.email; });
+  var h = '<div class="sheet"><div class="hd"><div class="row between"><h1>السجل</h1>' +
+    '<button class="btn sm ghost" data-a="adm-logs-back">رجوع</button></div>' +
+    '<div class="sub">كل حركة في أي حساب، بوقتها</div></div>' +
+    '<main class="wrap" style="padding-top:6px;padding-bottom:40px">';
+  h += '<div class="card tight"><div class="muted" style="font-size:12px">' + rows.length + ' حركة (آخر 200)</div></div>';
+  if(!rows.length) h += '<div class="card"><p class="muted" style="font-size:13px">مفيش حركات مسجلة.</p></div>';
+  rows.forEach(function(r){
+    h += '<div class="list-item" style="display:block">' +
+      '<div class="muted" dir="ltr" style="font-size:11px;text-align:left">' + esc(localDT(r.at)) + ' · ' + esc(r.action || '') + '</div>' +
+      '<div style="font-size:13px">' + esc(nm[r.viewed_user_id] || (r.viewed_user_id ? 'حساب محذوف' : 'عام')) + '</div>' +
+      (r.detail ? '<div class="muted" dir="ltr" style="font-size:11px;text-align:left">' + esc(String(r.detail).slice(0, 90)) + '</div>' : '') + '</div>';
+  });
+  h += '</main></div>';
+  return h;
+}
+function admCreateAccount(){
+  var em = val('new-email'), nm = val('new-name');
+  if(!em || em.indexOf('@') < 2){ toast('اكتبي إيميل صح'); return; }
+  ADM.busy = true; ADM.made = null; render();
+  sb().then(function(c){
+    return c.functions.invoke('admin', {body:{action:'create_user', email: em, name: nm}});
+  }).then(function(r){
+    var d = r && r.data;
+    ADM.busy = false;
+    if(!d || !d.ok){ ADM.err = (d && d.detail) || 'مش قادر أعمل الحساب'; render(); return; }
+    ADM.made = {email:d.email, password:d.password};
+    ADM.newAcc = false;
+    render();
+    if(ADM.load) ADM.load();
+  }).catch(function(){ ADM.busy = false; ADM.err = 'مش قادر أعمل الحساب'; render(); });
+}
+function admSendMsg(){
+  var id = ADM.sel, txt = val('adm-msg');
+  if(!id || !txt){ toast('اكتبي الرسالة الأول'); return; }
+  ADM.busy = true; render();
+  sb().then(function(c){
+    return c.from('app_messages').insert({user_id:id, body: String(txt).slice(0, 600), created_by: SB.user.id});
+  }).then(function(res){
+    if(res.error) throw res.error;
+    return sb().then(function(c){
+      return c.from('admin_access_log').insert({admin_id: SB.user.id, viewed_user_id: id, action:'send_message', detail: String(txt).slice(0, 90)});
+    });
+  }).then(function(){ ADM.busy = false; toast('الرسالة اتبعتت'); openAdminUser(id); })
+    .catch(function(){ ADM.busy = false; toast('مش قادر أبعت الرسالة'); render(); });
+}
+function todayStr(){ var d = new Date(); var p = function(n){ return (n<10?'0':'')+n; }; return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); }
+function admDaySave(){
+  var id = ADM.sel; if(!id) return;
+  var dt = val('adm-day') || todayStr();
+  var kg = num('adm-w'), waist = num('adm-waist'), hips = num('adm-hips'), water = num('adm-water');
+  ADM.busy = true; render();
+  var chain = Promise.resolve();
+  sb().then(function(c){
+    if(kg >= 20 && kg <= 400){
+      chain = chain.then(function(){
+        return c.from('weight_logs').upsert({user_id:id, log_date:dt, weight_kg:kg}, {onConflict:'user_id,log_date'}).then(function(r){ if(r.error) throw r.error; });
+      });
+    }
+    if(waist || hips){
+      chain = chain.then(function(){
+        return c.from('measurements').upsert({user_id:id, log_date:dt, waist_cm:waist||null, hips_cm:hips||null}, {onConflict:'user_id,log_date'}).then(function(r){ if(r.error) throw r.error; });
+      });
+    }
+    if(water >= 0 && water <= 6000){
+      chain = chain.then(function(){
+        return c.from('day_logs').upsert({user_id:id, log_date:dt, water_ml:Math.round(water)}, {onConflict:'user_id,log_date'}).then(function(r){ if(r.error) throw r.error; });
+      });
+    }
+    return chain.then(function(){
+      return c.from('admin_access_log').insert({admin_id:SB.user.id, viewed_user_id:id, action:'edit_day', detail: dt + ' kg=' + (kg||'-') + ' water=' + (water||'-')});
+    });
+  }).then(function(){ ADM.busy = false; toast('اتحفظ'); openAdminUser(id); })
+    .catch(function(e){ ADM.busy = false; toast('مش قادر أحفظ'); render(); });
+}
+function admAccSave(){
+  var id = ADM.sel; if(!id) return;
+  var flags = {};
+  FEATURES.forEach(function(f){ var el = document.getElementById('acc-' + f.k); flags[f.k] = !!(el && el.checked); });
+  ADM.busy = true; render();
+  sb().then(function(c){
+    return c.from('account_flags').upsert({user_id:id, flags:flags, updated_at:new Date().toISOString()}, {onConflict:'user_id'});
+  }).then(function(r){
+    if(r.error) throw r.error;
+    return sb().then(function(c){
+      return c.from('admin_access_log').insert({admin_id:SB.user.id, viewed_user_id:id, action:'account_flags', detail: JSON.stringify(flags)});
+    });
+  }).then(function(){ ADM.busy = false; toast('اتحفظ'); openAdminUser(id); })
+    .catch(function(){ ADM.busy = false; toast('مش قادر أحفظ'); render(); });
+}
 function viewAdmin(){
+  if(ADM.page === 'cfg') return viewAdminCfg();
+  if(ADM.page === 'logs') return viewAdminLogs();
   var rows = (ADM.rows || []).filter(function(r){
+    var f = ADM.filter || 'all';
+    if(f === 'active' && r.disabled) return false;
+    if(f === 'off' && !r.disabled) return false;
+    if(f === 'private' && !r.private_shared) return false;
+    if(f === 'late'){
+      var last = r.last_weigh_in ? String(r.last_weigh_in) : '';
+      if(last){ var d = (Date.now() - new Date(last + 'T00:00:00').getTime()) / 86400000; if(d < 7) return false; }
+    }
     if(!ADM.q) return true;
     var q = ADM.q.toLowerCase();
     return String(r.name || '').toLowerCase().indexOf(q) >= 0 ||
@@ -4090,7 +4328,31 @@ function viewAdmin(){
       }).join('') + '</div>';
   }
 
-  h += '<div class="card tight"><input id="adm-q" placeholder="دوّزي باسم أو إيميل" value="' + esc(ADM.q) + '" data-a="adm-search"/></div>';
+  var FILTERS = [['all','الكل'],['active','نشطة'],['off','موقوفة'],['private','مساحة خاصة'],['late','من غير وزن ٧ أيام']];
+  h += '<div class="row" style="gap:6px;overflow-x:auto;padding:2px 0 6px">' + FILTERS.map(function(f){
+    var on = (ADM.filter || 'all') === f[0];
+    return '<button class="btn sm ' + (on ? '' : 'ghost') + '" data-a="adm-filter" data-v="' + f[0] + '" style="flex:0 0 auto;font-size:12px;padding:6px 10px">' + f[1] + '</button>';
+  }).join('') + '</div>';
+  h += '<div class="card tight"><input id="adm-q" placeholder="دوّزي باسم أو إيميل" value="' + esc(ADM.q) + '" data-a="adm-search"/>' +
+    '<div class="row" style="gap:8px;margin-top:8px">' +
+    '<button class="btn sm ghost" data-a="adm-cfg">إعدادات التطبيق</button>' +
+    '<button class="btn sm ghost" data-a="adm-logs">السجل</button>' +
+    '<button class="btn sm ghost" data-a="adm-new">حساب جديد</button></div></div>';
+
+  if(ADM.made){
+    h += '<div class="card" style="border-color:#BFD8C2;background:#F6FBF6"><h3 style="font-size:15px">الحساب اتعمل</h3>' +
+      '<div class="list-item"><span>الإيميل</span><span class="muted" dir="ltr" style="font-size:12px">' + esc(ADM.made.email) + '</span></div>' +
+      '<div class="list-item"><span>كلمة السر المؤقتة</span><span class="muted" dir="ltr" style="font-size:12px">' + esc(ADM.made.password) + '</span></div>' +
+      '<p class="muted" style="font-size:11.5px;margin-top:6px">هتظهر مرة واحدة بس. ابعتها لها، وتقدر تغيّرها من «نسيت كلمة السر».</p>' +
+      '<button class="btn sm ghost" style="margin-top:6px" data-a="adm-made-ok">تمام</button></div>';
+  }
+  if(ADM.newAcc){
+    h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">حساب جديد</h3>' +
+      '<div class="field"><label>الإيميل</label><input id="new-email" dir="ltr" placeholder="name@example.com"/></div>' +
+      '<div class="field"><label>الاسم (اختياري)</label><input id="new-name"/></div>' +
+      (ADM.err ? '<p class="muted" style="font-size:12px;color:#B04A4A">' + esc(ADM.err) + '</p>' : '') +
+      '<button class="btn sm" data-a="adm-new-go">' + (ADM.busy ? 'بعمل…' : 'اعمل الحساب') + '</button></div>';
+  }
 
   if(ADM.sel){
     var d = ADM.detail, u = (ADM.rows || []).filter(function(r){ return r.id === ADM.sel; })[0] || {};
@@ -4189,6 +4451,25 @@ function viewAdmin(){
         '</div>' +
         (t ? '<div class="list-item"><span>خطتها الحالية</span><span class="muted">' + fmt(t.kcal) + ' سعرة · ' + t.protein + ' جم بروتين · ' + fmt(t.water) + ' مل</span></div>' : '');
 
+      h += '<div class="card" style="margin-top:10px"><b style="font-size:14px">تعديل يومها</b>' +
+        '<p class="muted" style="font-size:11.5px;margin:4px 0 8px">نفس اللي تقدر تعمله من حسابها: وزن، قياسات، مية.</p>' +
+        '<div class="field"><label>التاريخ</label><input id="adm-day" type="date" value="' + todayStr() + '"/></div>' +
+        '<div class="two"><div class="field"><label>الوزن (كجم)</label><input id="adm-w" type="number" step="0.1"/></div>' +
+        '<div class="field"><label>مية (مل)</label><input id="adm-water" type="number" step="50"/></div></div>' +
+        '<div class="two"><div class="field"><label>الوسط (سم)</label><input id="adm-waist" type="number" step="0.1"/></div>' +
+        '<div class="field"><label>الأرداف (سم)</label><input id="adm-hips" type="number" step="0.1"/></div></div>' +
+        '<button class="btn sm" data-a="adm-day-save">' + (ADM.busy ? 'بيحفظ…' : 'حفظ اليوم') + '</button></div>';
+
+      var afl = d.flags || {};
+      h += '<div class="card" style="margin-top:10px"><b style="font-size:14px">ميزات الحساب ده</b>' +
+        '<p class="muted" style="font-size:11.5px;margin:4px 0 6px">ده بيسيب باقي الحسابات زي ما هي.</p>' +
+        FEATURES.map(function(f){
+          var on = afl[f.k] !== false;
+          return '<div class="list-item"><span style="font-size:13px">' + f.l + '</span>' +
+            '<input type="checkbox" id="acc-' + f.k + '"' + (on ? ' checked' : '') + ' style="width:20px;height:20px"/></div>';
+        }).join('') +
+        '<button class="btn sm" style="margin-top:8px" data-a="adm-acc-save">حفظ ميزاتها</button></div>';
+
       h += '<div style="margin-top:12px"><div class="muted" style="font-size:12.5px;margin-bottom:6px">تعديل بياناتها (الخطة بتتحسب من جديد)</div>' +
         '<div class="two"><div class="field"><label>الاسم</label><input id="adm-name" value="' + esc(prof.name || '') + '"/></div>' +
         '<div class="field"><label>السن</label><input id="adm-age" type="number" value="' + (hp.age || '') + '"/></div></div>' +
@@ -4208,7 +4489,7 @@ function viewAdmin(){
 
       h += '<div class="list-item" style="margin-top:12px"><span>يوميات</span><span class="muted">' + d.journal.length + '</span></div>' +
         (d.journal.length ? '<div class="muted" style="font-size:12px;margin-top:4px">' + d.journal.slice(0,3).map(function(x){
-          return esc(x.log_date) + ' — ' + esc(String(x.body || '').slice(0, 90)) + (String(x.body || '').length > 90 ? '…' : '');
+          return esc(String(x.at || '').slice(0,10)) + ' — ' + esc(String(x.body || '').slice(0, 90)) + (String(x.body || '').length > 90 ? '…' : '');
         }).join('<br>') + '</div>' : '') +
         (function(){
           var f = d.feels || [];
@@ -4225,6 +4506,14 @@ function viewAdmin(){
           return '<div class="list-item" style="margin-top:12px"><span>حاسة بإيه</span><span class="badge' + (f.length ? '' : ' off') + '">' + f.length + '</span></div>' +
             (f.length ? f.slice(0, 5).map(line).join('') : '');
         })() +
+        '<div class="list-item" style="margin-top:12px"><span>رسالة للحساب</span><span class="muted">' + ((d.msgs || []).length ? (d.msgs[0].seen_at ? 'اتقرت' : 'لسه ما اتقرتش') : 'مفيش') + '</span></div>' +
+        ((d.msgs || []).length ? (d.msgs.slice(0, 3).map(function(m){
+          return '<div class="list-item" style="display:block"><div class="muted" dir="ltr" style="font-size:11px;text-align:left">' + esc(localDT(m.at)) + '</div>' +
+            '<div style="font-size:12.5px">' + esc(String(m.body || '').slice(0, 120)) + '</div></div>';
+        }).join('')) : '') +
+        '<div class="field" style="margin-top:8px"><label>رسالة تظهر لها جوه التطبيق</label>' +
+        '<textarea id="adm-msg" rows="2" placeholder="اكتبي رسالة قصيرة…"></textarea></div>' +
+        '<button class="btn sm" data-a="adm-msg-send">' + (ADM.busy ? 'ببعت…' : 'ابعت الرسالة') + '</button>' +
         '<div class="list-item" style="margin-top:12px"><span>الجزء الخاص</span><span class="badge' + (d.priv ? '' : ' off') + '">' + (d.priv ? 'مشترك' : 'مش ظاهر') + '</span></div>';
       if(d.priv){
         h += '<div class="list-item"><span>من إمتى</span><span class="muted">' + esc(d.priv.since_when || '—') + '</span></div>' +
