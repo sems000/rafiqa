@@ -167,6 +167,8 @@ canvas.prev{background:#111}
 .callbtn .cn{font-size:21px;font-weight:700;direction:ltr;letter-spacing:.5px}
 .callbtn .cl{font-size:15px;font-weight:700}
 .fx{animation-duration:3s;animation-iteration-count:infinite;animation-timing-function:steps(1,end)}
+.fx3d{width:100%;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:#FBF6F2;position:relative}
+.fx3d canvas{width:100%!important;height:100%!important;display:block}
 .fx.f1{animation-name:fx1}.fx.f2{animation-name:fx2}.fx.f3{animation-name:fx3}
 @keyframes fx1{0%,32%{opacity:1}33%,100%{opacity:0}}
 @keyframes fx2{0%,32%{opacity:0}33%,65%{opacity:1}66%,100%{opacity:0}}
@@ -174,6 +176,7 @@ canvas.prev{background:#111}
 </style>
 </head>
 <body>
+<script src="rafiqa3d.js"></script>
 <div id="splash" style="position:fixed;inset:0;z-index:9999;background:#FBF6F2;display:flex;align-items:center;justify-content:center;transition:opacity .35s ease"><img alt="" src="data:image/png;base64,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" style="width:104px;height:104px;border-radius:26px;box-shadow:0 10px 30px rgba(184,89,127,.18)"></div>
 <div id="app"></div>
 <div class="toast" id="toast"></div>
@@ -186,16 +189,21 @@ var LS_KEY = 'rafiqa.v1';
    لو فاضية، التطبيق شغال عادي من غير حساب ولا نت. */
 var SUPABASE_URL = 'https://mtdpbymvnqtpvmzbpnve.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_JBngLdLiMF6Vz6PiCDLkOg_mXTnJN9S';
-var NOTICE_V = 2;   /* ارفعي الرقم ده مع أي تعديل في الإشعار، فالمستخدمة توافق تاني */
-var PRIVACY_TEXT = "PRIVACY NOTICE AND CONSENT\n\nWelcome to Rafiqa. Please read this notice in full before creating an account. By using the app with an account, you agree to the practices described below.\n\n1. Data we store\nEverything you enter in the app is stored on our servers, not only on your device. This includes your email address; your age, height, weight, goal, activity level, food preferences and food allergies; your diet plan; every weight and body measurement you log; your workout plans and the sessions you complete; and your daily water intake. Your journal entries are stored on the server as well.\n\n2. Health data\nYour health data is used to calculate your calorie and nutrient needs and to build your plan. It is sensitive information, and we treat it as confidential. It is not used for any purpose other than providing the service to you.\n\n3. The private section\nIf you choose to enable the private section, we additionally store your answers about your situation, your recovery plan, and the days you record. Nothing in this section is stored unless you enable it yourself.\n\nA safety block sits inside this section. From it you can call the ambulance (123) and the mental health hotline (16328) with one tap, and send a prepared message to a trusted contact whose name and number you enter yourself; that contact stays on your device and is not sent to us. You can also switch on an alert to the application administrator for when you use the «I am in danger» button: while it is on, using that button sends him the time of the alert and nothing else. The switch is off unless you turn it on.\n\n4. Who can access your data\nYou can access all of your own data at any time. The application administrator can also view and manage your account: your plan, weight, progress, workouts, journal entries, and the private section once you have enabled it. This access exists so that your progress can be followed and your questions answered. Every time the administrator opens an account, that access is recorded in an audit log. This access also exists so that, if there is a risk to your safety, the administrator can notice it and help.\n\n5. What we do not do\nWe do not sell your data. We do not share it with any third party. We do not use it for advertising.\n\n6. Artificial intelligence\nWhen you describe your details by typing or by voice, or when you request a generated day, that text is sent to Google Gemini so that it can be understood. We do not send your name or your email address with it. You may always use manual entry without artificial intelligence.\n\n7. Permissions\nThe app may request permission to use your camera, for progress photographs; your microphone, for voice journal entries and for describing your details by voice; and notifications, for reminders. Each permission is optional, and declining any of them does not prevent you from using the rest of the app. The camera and microphone are used only while the relevant feature is open, and nothing is recorded in the background.\n\n8. Retention and your rights\nYour data is retained for as long as your account exists. You may delete your account at any time from inside the app, and all of your data will then be permanently deleted from our servers, with no possibility of recovery.\n\n9. Changes to this notice\nWe may update this notice. You will be informed of any material change before it takes effect.\n\n10. Consent\nBy continuing, you confirm that you have read this notice, understood it, and agree to it. If you do not agree with any part of it, you may use the app without an account, and your data will remain on your own device.\n\n11. Camera and microphone\nالكاميرا والميكروفون: التطبيق مش بيفتح الكاميرا ولا الميكروفون من نفسه. أي استخدام بيبدأ منكِ إنتِ، وجوّه التطبيق، وبيبان على الشاشة. مفيش حد — ولا المشرفة — يقدر يفتح كاميرتك عن بُعد.";
+var NOTICE_V = 3;   /* ارفعي الرقم ده مع أي تعديل في الإشعار، فالمستخدمة توافق تاني */
+var PRIVACY_TEXT = "PRIVACY NOTICE AND CONSENT\n\nWelcome to Rafiqa. Please read this notice in full before creating an account. By using the app with an account, you agree to the practices described below.\n\n1. Data we store\nEverything you enter in the app is stored on our servers, not only on your device. This includes your email address; your age, height, weight, goal, activity level, food preferences and food allergies; your diet plan; every weight and body measurement you log; your workout plans and the sessions you complete; and your daily water intake. Your journal entries are stored on the server as well.\n\n2. Health data\nYour health data is used to calculate your calorie and nutrient needs and to build your plan. It is sensitive information, and we treat it as confidential. It is not used for any purpose other than providing the service to you.\n\n3. The private section\nIf you choose to enable the private section, we additionally store your answers about your situation, your recovery plan, and the days you record. Nothing in this section is stored unless you enable it yourself.\n\nA safety block sits inside this section. From it you can call the ambulance (123) and the mental health hotline (16328) with one tap, and send a prepared message to a trusted contact whose name and number you enter yourself; that contact stays on your device and is not sent to us. You can also switch on an alert to the application administrator for when you use the «I am in danger» button: while it is on, using that button sends him the time of the alert and nothing else. The switch is off unless you turn it on.\n\n4. Who can access your data\nYou can access all of your own data at any time. The application administrator can also view and manage your account: your plan, weight, progress, workouts, journal entries, and the private section once you have enabled it. This access exists so that your progress can be followed and your questions answered. Every time the administrator opens an account, that access is recorded in an audit log. This access also exists so that, if there is a risk to your safety, the administrator can notice it and help.\nصور التقدم بتتخزن على السيرفر، والمشرفة تقدر تشوفها زي باقي بياناتك.\n\n5. What we do not do\nWe do not sell your data. We do not share it with any third party. We do not use it for advertising.\n\n6. Artificial intelligence\nWhen you describe your details by typing or by voice, or when you request a generated day, that text is sent to Google Gemini so that it can be understood. We do not send your name or your email address with it. You may always use manual entry without artificial intelligence.\n\n7. Permissions\nThe app may request permission to use your camera, for progress photographs; your microphone, for voice journal entries and for describing your details by voice; and notifications, for reminders. Each permission is optional, and declining any of them does not prevent you from using the rest of the app. The camera and microphone are used only while the relevant feature is open, and nothing is recorded in the background.\n\n8. Retention and your rights\nYour data is retained for as long as your account exists. You may delete your account at any time from inside the app, and all of your data will then be permanently deleted from our servers, with no possibility of recovery.\n\n9. Changes to this notice\nWe may update this notice. You will be informed of any material change before it takes effect.\n\n10. Consent\nBy continuing, you confirm that you have read this notice, understood it, and agree to it. If you do not agree with any part of it, you may use the app without an account, and your data will remain on your own device.\n\n11. Camera and microphone\nالكاميرا والميكروفون: التطبيق مش بيفتح الكاميرا ولا الميكروفون من نفسه. أي استخدام بيبدأ منكِ إنتِ، وجوّه التطبيق، وبيبان على الشاشة. مفيش حد — ولا المشرفة — يقدر يفتح كاميرتك من غير موافقتك على طلب.\nCamera requests: the administrator can send you a request to see you. You are the one who accepts or declines it each time, and you can switch the feature off in your settings at any time. If you accept, the camera opens, the session is shown on your screen, and it stops when you end it. Every request and every answer is recorded.";
 
 /* الإشعار بيترسم كأقسام مرقّمة. النص الإنجليزي، فالاتجاه شمال-يمين. */
 function noticeOk(){
   return !!(S.acct && S.acct.agreed && (S.acct.noticeV || 0) >= NOTICE_V);
 }
+var NOTICE_SUMMARY_AR = 'قبل أي حاجة: صور التقدم بتتخزن على السيرفر، والمشرفة تقدر تشوفها زي باقي بياناتك.\nوالكاميرا مش بتفتح غير لما توافقي على طلب.';
 function privacyHtml(withPerms){
   var lines = String(PRIVACY_TEXT || '').split('\n');
   var h = '<div class="legal" dir="ltr" style="text-align:left;white-space:normal">';
+  /* الخلاصة اللي بتتقرا فعلاً: سطرين بالعربي في أول الإشعار نفسه. */
+  h += NOTICE_SUMMARY_AR.split('\n').map(function(x){
+    return '<p dir="rtl" style="text-align:right;margin:0 0 6px;font-size:13px;line-height:1.9;font-weight:600">' + esc(x) + '</p>';
+  }).join('');
   var head = true;
   lines.forEach(function(ln){
     ln = ln.trim();
@@ -332,7 +340,7 @@ var DAYNAMES = ['الأحد','الاتنين','الثلاثاء','الأربع',
 /* ============ حالة ============ */
 function defState(){
   return {v:1, gate:null, profile:null, weights:[], measures:[], photos:[], water:{},
-          acct:{allowAdminView:true, privSync:false, shareAdmin:false, agreed:false, noticeV:0, perm:{}},
+          acct:{allowAdminView:true, privSync:false, shareAdmin:false, allowCamReq:false, agreed:false, noticeV:0, perm:{}},
           workout:{condition:null, note:'', minutes:15, level:'beginner', aiOn:false, started:null, sessions:{}, done:{}},
           aiPlan:{days:{}},
           recovery:null, ui:{tab:'home', planDay:new Date().getDay(), onb:0, onbDraft:null}};
@@ -569,6 +577,30 @@ function viewNav(){
   }).join('') + '</nav>';
 }
 
+/* ============ المجسّم 3D ============ */
+var F3D = [];
+function has3d(id){
+  return !!(typeof Rafiqa3D !== 'undefined' && Rafiqa3D && Rafiqa3D.mount &&
+    Rafiqa3D.EXERCISES && Rafiqa3D.EXERCISES.some(function(x){ return x.id === id; }));
+}
+function dispose3d(){
+  F3D.forEach(function(it){ try{ it.inst.dispose(); }catch(e){} });
+  F3D = [];
+}
+function paint3d(){
+  if(typeof Rafiqa3D === 'undefined' || !Rafiqa3D || !Rafiqa3D.mount) return;
+  var els = document.querySelectorAll('[data-ex3d]');
+  for(var i = 0; i < els.length; i++){
+    var el = els[i];
+    if(el.getAttribute('data-mounted')) continue;
+    try{
+      var inst = Rafiqa3D.mount(el, el.getAttribute('data-ex3d'), {});
+      el.setAttribute('data-mounted', '1');
+      F3D.push({el: el, inst: inst});
+    }catch(e){}
+  }
+}
+
 /* ============ التسجيل الأول ============ */
 function draft(){
   if(!S.ui.onbDraft) S.ui.onbDraft = {name:(S.profile && S.profile.name) || '', age:'', height:'', weight:'', activity:'light', goal:'lose',
@@ -679,11 +711,16 @@ function viewHome(){
   var startW = S.weights.length ? S.weights[0].kg : p.weight;
   var diff = +(w - startW).toFixed(1);
   var name = p.name ? ' يا ' + esc(p.name) : '';
+  if(SB.user && !CAM.asked){ CAM.asked = true; setTimeout(loadCameraRequest, 0); }
+  var camCard = (SB.user && CAM.req) ? '<div class="card" style="border-color:#E8B4B0;background:#FDF3F2">' +
+    '<b style="font-size:14px;color:#8E1F19">المشرفة طلبت تشوفك</b>' +
+    '<p class="muted" style="font-size:12.5px;margin:6px 0 10px">لو وافقتِ، الكاميرا تفتح دلوقتي، والجلسة تفضل مفتوحة لحد ما تقفليها إنتِ. لو رفضتِ، مفيش حاجة هتتفتح.</p>' +
+    '<div class="row"><button class="btn sm" data-a="cam-accept">موافقة</button><button class="btn sm ghost" data-a="cam-decline">رفض</button></div></div>' : '';
   var stale = reconsentCard() ? '<div class="card tight" style="border-color:#E8B4B0;background:#FDF3F2">' +
     '<div class="row between" style="gap:10px"><div><b style="font-size:13.5px;color:#8E1F19">إشعار الخصوصية اتحدّث</b>' +
     '<div class="muted" style="font-size:12.5px;margin-top:2px">زوّدنا بند عن الكاميرا والميكروفون. اقرئي ووافقي.</div></div>' +
     '<button class="btn sm" data-a="privacy-open" style="width:auto;flex:0 0 auto">اقرئي</button></div></div>' : '';
-  var h = stale + '<div class="card"><div class="row between"><div><div class="muted" style="font-size:13px">هدف النهارده'+name+'</div>' +
+  var h = stale + camCard + '<div class="card"><div class="row between"><div><div class="muted" style="font-size:13px">هدف النهارده'+name+'</div>' +
     '<div class="big">'+fmt(t.kcal)+' <span style="font-size:15px;font-weight:400" class="muted">سعرة</span></div></div>' +
     '<div class="center"><div class="muted" style="font-size:12px">وزنك</div><b style="font-size:19px">'+w+' كجم</b>' +
     (diff ? '<div style="font-size:12px;color:'+(diff<0?'#4b7a58':'#B4462F')+'">'+(diff>0?'+':'')+diff+' كجم</div>' : '') +
@@ -1337,6 +1374,13 @@ function onAction(a, el){
     case 'tg-admin':
       S.acct.allowAdminView = !S.acct.allowAdminView; save(); pushConsent(); render(); break;
     case 'tg-priv': togglePrivSync(); break;
+    case 'tg-camreq': setCamSetting(!S.acct.allowCamReq); break;
+    case 'cam-accept': camAnswer(true); break;
+    case 'cam-decline': camAnswer(false); break;
+    case 'cam-end': endCamSession(); break;
+    case 'adm-cam-req': admCamReq(); break;
+    case 'adm-cam-cancel': admCamCancel(); break;
+    case 'adm-cam-watch': admCamWatch(); break;
     case 'tg-share':
       S.acct.shareAdmin = !S.acct.shareAdmin; save(); pushPrivate(true); render(); break;
     case 'admin-open': openAdmin(); break;
@@ -1947,7 +1991,10 @@ function viewExercise(){
     '<button class="btn sm ghost" data-a="ex-back">رجوع</button></div>' +
     '<div class="sub">' + (WK_NAMES[e.k] || '') + '</div></div>' +
     '<main class="wrap" style="padding-top:6px;padding-bottom:40px">';
-  if(f2){
+  if(has3d(id)){
+    h += '<div class="card" style="background:#FFFDFC;padding:8px"><div class="fx3d" data-ex3d="' + esc(id) + '"></div></div>' +
+      '<p class="muted" style="font-size:11px;margin:-6px 0 12px;text-align:center">مجسّم متحرك — الحركة اللي بتعمليها بالظبط</p>';
+  } else if(f2){
     h += '<div class="card" style="background:#FFFDFC;padding:10px 8px">' + f2 + '</div>' +
       '<p class="muted" style="font-size:11px;margin:-6px 0 12px;text-align:center">رسم توضيحي متحرك — الحركة اللي بتعمليها بالظبط</p>';
   } else if(CLIP[id]){
@@ -2205,6 +2252,27 @@ var PUSHED_KEY = 'rafiqa.pushed';
 var SB = {client:null, user:null, role:null};
 var AI = {answer:'', busy:false, err:''};
 var ADM = {rows:null, sel:null, detail:null};
+var CAM = {req:null, reqId:null, on:false, stream:null, asked:false,
+  ch:null, pc:null, state:'', vch:null, vpc:null, viewState:'', logged:false};
+/* ستَن من كلاودفلير دايمًا. الريلاي بييجي من الدالة 'turn' بجلسة قصيرة العمر،
+   والمفتاح نفسه مش بينزل للمتصفح. من غير الريلاي الجلسة بتفشل على شبكات
+   الموبايل اللي ورا NAT. */
+var ICE = [{urls:['stun:stun.cloudflare.com:3478','stun:stun.cloudflare.com:443']}];
+var ICECACHE = {at:0, list:null};
+function iceServers(){
+  if(ICECACHE.list && Date.now() - ICECACHE.at < 10*60*1000) return Promise.resolve(ICECACHE.list);
+  if(!cloudOn() || !SB.user) return Promise.resolve(ICE);
+  return sb().then(function(c){
+    return c.functions.invoke('turn', {body:{ttl:3600}});
+  }).then(function(res){
+    var d = res && res.data;
+    if(d && d.iceServers && d.iceServers.length){
+      ICECACHE = {at: Date.now(), list: d.iceServers};
+      return d.iceServers;
+    }
+    return ICE;
+  }).catch(function(){ return ICE; });
+}
 var CONFLICT = {health_profiles:'user_id', private_profiles:'user_id',
   weight_logs:'user_id,log_date', measurements:'user_id,log_date',
   day_logs:'user_id,log_date', private_days:'user_id,log_date',
@@ -2603,6 +2671,8 @@ function accountCard(){
     h += '<div class="list-item"><span>الإيميل</span><span class="muted" dir="ltr" style="font-size:13px">' + esc(SB.user.email || '') + '</span></div>' +
       '<div class="sw"><span style="font-size:14px">حفظ الجزء الخاص على السيرفر<small>اختياري. لو قفلتيه، مفيش أي أثر ليه على السيرفر.</small></span>' +
       '<button class="tg ' + (S.acct.privSync ? 'on' : '') + '" data-a="tg-priv" aria-label="تبديل"></button></div>' +
+      '<div class="sw"><span style="font-size:14px">طلبات الكاميرا<small>لو قفلتيها، المشرفة مش هتقدر تبعتلك طلب. الكاميرا مش بتفتح غير لما توافقي إنتِ.</small></span>' +
+      '<button class="tg ' + (S.acct.allowCamReq ? 'on' : '') + '" data-a="tg-camreq" aria-label="تبديل"></button></div>' +
       '<button class="btn sm ghost" style="margin-top:10px;width:auto" data-a="privacy-open">شروط الخصوصية</button>' +
       (SB.role === 'admin' ? '<button class="btn soft" style="margin-top:10px" data-a="admin-open">لوحة المتابعة</button>' : '') +
       '<div class="row" style="margin-top:10px"><button class="btn sm ghost" data-a="auth-out">خروج</button>' +
@@ -2736,12 +2806,216 @@ function loadAdminLog(){
   }).then(function(res){ ADM.log = res.data || []; render(); })
    .catch(function(){ ADM.log = []; });
 }
+/* ============ طلبات الكاميرا ============ */
+function camLabel(st){
+  return st === 'accepted' ? 'وافقت' : st === 'declined' ? 'رفضت' : st === 'cancelled' ? 'اتلغى' : 'مستني ردها';
+}
+function setCamSetting(on){
+  if(!SB.user){ S.acct.allowCamReq = on; save(); render(); return; }
+  S.acct.allowCamReq = on; save(); render();
+  sb().then(function(c){
+    return c.from('profiles').update({allow_camera_requests: on}).eq('id', SB.user.id);
+  }).then(function(res){
+    if(res.error) toast('مش قادر أحفظ الاختيار');
+    else if(!on){ CAM.req = null; render(); }
+  }).catch(function(){ toast('مش قادر أحفظ الاختيار'); });
+}
+function loadCameraRequest(){
+  if(!SB.user || !cloudOn()) return;
+  sb().then(function(c){
+    return Promise.all([
+      c.from('camera_requests').select('id,status,requested_at').eq('user_id', SB.user.id).eq('status','pending').order('requested_at',{ascending:false}).limit(1),
+      c.from('profiles').select('allow_camera_requests').eq('id', SB.user.id).maybeSingle()
+    ]);
+  }).then(function(res){
+    var row = (res[0].data || [])[0] || null;
+    var on = !!(res[1].data && res[1].data.allow_camera_requests);
+    var changed = (!!row) !== (!!CAM.req) || (row && CAM.req && row.id !== CAM.req.id) || on !== S.acct.allowCamReq;
+    CAM.req = row; S.acct.allowCamReq = on;
+    if(changed){ save(); render(); }
+  }).catch(function(){});
+}
+function camAnswer(ok){
+  if(!CAM.req || !SB.user) return;
+  var id = CAM.req.id;
+  sb().then(function(c){
+    return c.from('camera_requests')
+      .update({status: ok ? 'accepted' : 'declined', responded_at: new Date().toISOString()})
+      .eq('id', id).eq('user_id', SB.user.id).select();
+  }).then(function(res){
+    if(res.error){ toast('مش قادر أسجّل ردك'); return; }
+    CAM.req = null;
+    if(ok) startCamSession(); else toast('اتسجل إنك رفضتي');
+    render();
+  }).catch(function(){ toast('مش قادر أسجّل ردك'); });
+}
+function camChannel(id){
+  return sb().then(function(c){
+    var ch = c.channel('cam:' + id, {config:{broadcast:{self:false}}});
+    return new Promise(function(res){
+      var done = false;
+      ch.subscribe(function(st){
+        if(!done && (st === 'SUBSCRIBED' || st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED')){
+          done = true; res({ch: ch, st: st});
+        }
+      });
+      setTimeout(function(){ if(!done){ done = true; res({ch: ch, st:'TIMEOUT'}); } }, 6000);
+    });
+  });
+}
+function startCamSession(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    toast('الكاميرا مش متاحة على الجهاز ده'); return;
+  }
+  CAM.reqId = CAM.reqId || (CAM.req && CAM.req.id) || null;
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}, audio:true}).then(function(st){
+    CAM.stream = st; CAM.on = true; CAM.state = 'connecting'; paintCam();
+    if(!CAM.reqId) return;
+    iceServers().then(function(ice){
+    camChannel(CAM.reqId).then(function(r){
+      var ch = r.ch; CAM.ch = ch;
+      var pc = new RTCPeerConnection({iceServers: ice, iceTransportPolicy: CAM.forceRelay ? 'relay' : 'all'}); CAM.pc = pc;
+      st.getTracks().forEach(function(t){ pc.addTrack(t, st); });
+      pc.onicecandidate = function(e){
+        if(e.candidate) ch.send({type:'broadcast', event:'ice', payload:{c:e.candidate, from:'pub'}});
+      };
+      pc.onconnectionstatechange = function(){
+        CAM.state = pc.connectionState;
+        if(pc.connectionState === 'connected' && !CAM.answered){ CAM.answered = true; }
+        paintCam();
+      };
+      ch.on('broadcast', {event:'join'}, function(){ offerToViewer(); });
+      ch.on('broadcast', {event:'answer'}, function(m){
+        try{ pc.setRemoteDescription(m.payload.sdp); CAM.answered = true; paintCam(); }catch(e){}
+      });
+      ch.on('broadcast', {event:'ice'}, function(m){
+        if(m.payload && m.payload.from === 'view'){ try{ pc.addIceCandidate(m.payload.c); }catch(e){} }
+      });
+      function offerToViewer(){
+        pc.createOffer().then(function(o){ return pc.setLocalDescription(o); }).then(function(){
+          ch.send({type:'broadcast', event:'offer', payload:{sdp: pc.localDescription}});
+        }).catch(function(){});
+      }
+      CAM.offerToViewer = offerToViewer;
+      offerToViewer();
+    }).catch(function(){ CAM.state = 'nosignal'; paintCam(); });
+    });
+  }).catch(function(){ toast('مش قادر أفتح الكاميرا'); });
+}
+function endCamSession(){
+  try{ if(CAM.ch) CAM.ch.send({type:'broadcast', event:'bye', payload:{}}); }catch(e){}
+  if(CAM.pc){ try{ CAM.pc.close(); }catch(e){} }
+  if(CAM.ch && CAM.ch.unsubscribe){ try{ CAM.ch.unsubscribe(); }catch(e){} }
+  if(CAM.stream && CAM.stream.getTracks) CAM.stream.getTracks().forEach(function(t){ t.stop(); });
+  CAM.stream = null; CAM.pc = null; CAM.ch = null; CAM.on = false; CAM.state = ''; CAM.answered = false;
+  paintCam();
+}
+function paintCam(){
+  var el = document.getElementById('cam-sheet');
+  if(!CAM.on){ if(el && el.parentNode) el.parentNode.removeChild(el); return; }
+  if(!el){ el = document.createElement('div'); el.id = 'cam-sheet'; document.body.appendChild(el); }
+  el.innerHTML = '<div style="position:fixed;inset:0;background:#0b0b0c;z-index:10000;display:flex;flex-direction:column">' +
+    '<div style="padding:12px 14px;background:#1b1b1e;color:#fff;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:10px">' +
+    '<span>الجلسة شغالة</span><button class="btn sm" data-a="cam-end" style="width:auto">إنهاء الجلسة</button></div>' +
+    '<video id="cam-video" autoplay playsinline muted style="flex:1;width:100%;object-fit:cover;background:#000"></video>' +
+    '<div style="padding:10px 14px;color:#cfcfd4;font-size:12px">' +
+    (CAM.state === 'connected' ? 'المشرفة شايفة البث دلوقتي.' :
+     CAM.state === 'failed' || CAM.state === 'disconnected' || CAM.state === 'nosignal'
+       ? 'مفيش اتصال بالمشرفة دلوقتي. البث بيحاول تاني، وتقدري تقفلي الجلسة في أي وقت.'
+       : 'بنوصّل البث… الكاميرا مفتوحة لحد ما تقفلي الجلسة.') + '</div></div>';
+  var v = document.getElementById('cam-video');
+  if(v && CAM.stream){ try{ v.srcObject = CAM.stream; v.play().catch(function(){}); }catch(e){} }
+}
+function admCamReq(){
+  var id = ADM.sel;
+  if(!id || !SB.user) return;
+  sb().then(function(c){
+    return c.from('camera_requests').insert({user_id:id, requested_by:SB.user.id, status:'pending'}).select();
+  }).then(function(res){
+    if(res.error){ toast('مش قادر أبعت الطلب'); return; }
+    toast('الطلب اتبعت، ومستني موافقتها');
+    openAdminUser(id);
+  }).catch(function(){ toast('مش قادر أبعت الطلب'); });
+}
+/* الصورة بتتحط على العنصر بعد الرسم، لأن الرسم بيعيد بناء الكارت. */
+function attachRemote(){
+  var v = document.getElementById('adm-cam-video');
+  if(v && CAM.remote && v.srcObject !== CAM.remote){
+    try{ v.srcObject = CAM.remote; v.play().catch(function(){}); }catch(e){}
+  }
+}
+function admCamWatch(){
+  var row = (ADM.detail && ADM.detail.cam && ADM.detail.cam[0]) || null;
+  if(!row || row.status !== 'accepted'){ toast('مفيش جلسة مفتوحة'); return; }
+  if(CAM.vpc){ try{ CAM.vpc.close(); }catch(e){} }
+  if(CAM.vch && CAM.vch.unsubscribe){ try{ CAM.vch.unsubscribe(); }catch(e){} }
+  CAM.vpc = null; CAM.vch = null; CAM.viewState = 'connecting'; CAM.logged = false; CAM.remote = null; render();
+  /* مفيش سبينر للأبد: لو الاتصال متمش في 12 ثانية بنقول فشل صريح. */
+  clearTimeout(CAM.watchdog);
+  CAM.watchdog = setTimeout(function(){
+    if(CAM.viewState === 'connecting'){ CAM.viewState = 'failed'; render(); }
+  }, 12000);
+  iceServers().then(function(ice){
+  camChannel(row.id).then(function(r){
+    var ch = r.ch; CAM.vch = ch;
+    var pc = new RTCPeerConnection({iceServers: ice, iceTransportPolicy: CAM.forceRelay ? 'relay' : 'all'}); CAM.vpc = pc;
+    pc.ontrack = function(e){
+      if(e.streams && e.streams[0]){ CAM.remote = e.streams[0]; }
+      attachRemote();
+    };
+    pc.onconnectionstatechange = function(){
+      CAM.viewState = pc.connectionState;
+      if(pc.connectionState === 'connected'){ clearTimeout(CAM.watchdog); }
+      if(pc.connectionState === 'connected' && !CAM.logged){
+        CAM.logged = true;
+        sb().then(function(c){
+          return c.from('admin_access_log').insert({admin_id: SB.user.id, viewed_user_id: row.user_id || ADM.sel, action:'camera_live_view'});
+        }).catch(function(){});
+      }
+      if(pc.connectionState === 'failed' || pc.connectionState === 'disconnected'){ CAM.viewState = 'failed'; }
+      render();
+      setTimeout(attachRemote, 30);
+    };
+    pc.onicecandidate = function(e){
+      if(e.candidate) ch.send({type:'broadcast', event:'ice', payload:{c:e.candidate, from:'view'}});
+    };
+    ch.on('broadcast', {event:'offer'}, function(m){
+      pc.setRemoteDescription(m.payload.sdp)
+        .then(function(){ return pc.createAnswer(); })
+        .then(function(a){ return pc.setLocalDescription(a); })
+        .then(function(){ ch.send({type:'broadcast', event:'answer', payload:{sdp: pc.localDescription}}); })
+        .catch(function(){ CAM.viewState = 'failed'; render(); });
+    });
+    ch.on('broadcast', {event:'ice'}, function(m){
+      if(m.payload && m.payload.from === 'pub'){ try{ pc.addIceCandidate(m.payload.c); }catch(e){} }
+    });
+    ch.on('broadcast', {event:'bye'}, function(){
+      CAM.viewState = 'ended'; CAM.remote = null;
+      var v = document.getElementById('adm-cam-video'); if(v) v.srcObject = null;
+      try{ pc.close(); }catch(e){}
+      render();
+    });
+    ch.send({type:'broadcast', event:'join', payload:{}});
+  }).catch(function(){ CAM.viewState = 'failed'; render(); });
+  }).catch(function(){ CAM.viewState = 'failed'; render(); });
+}
+function admCamCancel(){
+  var id = ADM.sel;
+  if(!id) return;
+  sb().then(function(c){
+    return c.from('camera_requests').update({status:'cancelled', responded_at:new Date().toISOString()}).eq('user_id', id).eq('status','pending');
+  }).then(function(res){
+    if(res.error){ toast('مش قادر ألغي الطلب'); return; }
+    openAdminUser(id);
+  }).catch(function(){ toast('مش قادر ألغي الطلب'); });
+}
+
 function openAdminUser(id){
   ADM.sel = id; ADM.detail = null; render();
   if(!SB.user) return;
   sb().then(function(c){
     return Promise.all([
-      c.from('profiles').select('name,email,disabled,created_at').eq('id', id).maybeSingle(),
+      c.from('profiles').select('name,email,disabled,created_at,allow_camera_requests').eq('id', id).maybeSingle(),
       c.from('health_profiles').select('*').eq('user_id', id).maybeSingle(),
       c.from('weight_logs').select('log_date,weight_kg').eq('user_id', id).order('log_date', {ascending:false}).limit(20),
       c.from('measurements').select('*').eq('user_id', id).order('log_date', {ascending:false}).limit(10),
@@ -2750,13 +3024,15 @@ function openAdminUser(id){
       c.from('private_profiles').select('*').eq('user_id', id).maybeSingle(),
       c.from('private_days').select('log_date,clean').eq('user_id', id).order('log_date', {ascending:false}).limit(30),
       c.from('journal_entries').select('log_date,body').eq('user_id', id).order('log_date', {ascending:false}).limit(20),
-      c.from('admin_access_log').insert({admin_id: SB.user.id, viewed_user_id: id, action:'view_profile'})
+      c.from('admin_access_log').insert({admin_id: SB.user.id, viewed_user_id: id, action:'view_profile'}),
+      c.from('camera_requests').select('id,status,requested_at,responded_at').eq('user_id', id).order('requested_at', {ascending:false}).limit(1)
     ]);
   }).then(function(res){
     ADM.detail = {
       prof: res[0].data, health: res[1].data, weights: res[2].data || [],
       meas: res[3].data || [], days: res[4].data || [], wlogs: res[5].data || [],
-      priv: res[6].data, pdays: res[7].data || [], journal: res[8].data || []
+      priv: res[6].data, pdays: res[7].data || [], journal: res[8].data || [],
+      cam: res[10] ? (res[10].data || []) : []
     };
     render();
     loadAdminLog();
@@ -2869,6 +3145,36 @@ function viewAdmin(){
       h += '<div class="list-item"><span>الإيميل</span><span class="muted" dir="ltr" style="font-size:13px">' + esc(prof.email || '') + '</span></div>' +
         '<div class="list-item"><span>الحالة</span><span class="badge' + (prof.disabled ? ' off' : '') + '">' + (prof.disabled ? 'موقوف' : 'شغال') + '</span></div>' +
         '<div class="list-item"><span>اتعمل</span><span class="muted">' + esc((prof.created_at || '').slice(0,10)) + '</span></div>' +
+        (function(){
+          var camOn = !!prof.allow_camera_requests;
+          var last = (d.cam && d.cam[0]) || null;
+          var pending = last && last.status === 'pending' ? last : null;
+          return '<div class="card" style="margin-top:10px;border-color:#E9DCD5;background:#fff">' +
+            '<div class="row between"><b style="font-size:14px">طلب فتح كاميرا</b>' +
+            '<span class="badge' + (camOn ? '' : ' off') + '">' + (camOn ? 'مسموح' : 'مقفول') + '</span></div>' +
+            '<p class="muted" style="font-size:12px;margin-top:6px">' +
+            (camOn ? 'الطلب بيوصلها، والكاميرا مش بتفتح غير لما توافق بنفسها.' : 'هي قافلة طلبات الكاميرا من حسابها، فمينفعش يتبعت طلب.') + '</p>' +
+            (pending ? '<div class="list-item"><span>طلب مستني ردها</span><span class="muted" dir="ltr" style="font-size:11.5px">' +
+              esc(String(pending.requested_at || '').slice(0,16).replace('T',' ')) + '</span></div>' +
+              '<button class="btn sm ghost" data-a="adm-cam-cancel" style="margin-top:8px">إلغاء الطلب</button>' : '') +
+            (last && last.status !== 'pending' ? '<div class="muted" style="font-size:11.5px;margin-top:4px">آخر طلب: ' + camLabel(last.status) + '</div>' : '') +
+            '<button class="btn sm" data-a="adm-cam-req"' + (camOn && !pending ? '' : ' disabled') + ' style="margin-top:8px">طلب فتح كاميرا</button>' +
+            (last && last.status === 'accepted' ?
+              '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">' +
+              '<div class="row between"><b style="font-size:13.5px">البث</b><span class="badge' +
+                (CAM.viewState === 'connected' ? '' : ' off') + '">' +
+                (CAM.viewState === 'connected' ? 'شغال' : CAM.viewState === 'ended' ? 'خلصت' : CAM.viewState === 'failed' ? 'فشل' : CAM.viewState === 'connecting' ? 'بيتوصل' : 'مقفول') +
+              '</span></div>' +
+              (CAM.viewState === 'connected' || CAM.viewState === 'connecting'
+                ? '<video id="adm-cam-video" autoplay playsinline style="width:100%;border-radius:12px;margin-top:8px;background:#000;min-height:180px"></video>'
+                : '') +
+              (CAM.viewState === 'ended' ? '<p class="muted" style="font-size:12.5px;margin-top:6px">الجلسة خلصت. مفيش صورة متجمدة هنا، البث اتقفل.</p>' : '') +
+              (CAM.viewState === 'failed' ? '<p class="muted" style="font-size:12.5px;margin-top:6px">الاتصال فشل: الشبكة دي مش سمحت بوصلة مباشرة. مفيش بث بيتعرض.</p>' : '') +
+              '<button class="btn sm' + (CAM.viewState === 'connected' || CAM.viewState === 'connecting' ? ' ghost' : '') + '" data-a="adm-cam-watch" style="margin-top:8px">' +
+                (CAM.viewState === 'connected' || CAM.viewState === 'connecting' ? 'إعادة المحاولة' : 'افتح البث') + '</button>' +
+              '</div>' : '') +
+            '</div>';
+        })() +
         (t ? '<div class="list-item"><span>خطتها الحالية</span><span class="muted">' + fmt(t.kcal) + ' سعرة · ' + t.protein + ' جم بروتين · ' + fmt(t.water) + ' مل</span></div>' : '');
 
       h += '<div style="margin-top:12px"><div class="muted" style="font-size:12.5px;margin-bottom:6px">تعديل بياناتها (الخطة بتتحسب من جديد)</div>' +
@@ -3131,6 +3437,15 @@ function pwaSetup(){
 if(typeof document !== 'undefined'){
   document.addEventListener('DOMContentLoaded', function(){ pwaSetup(); render(); bootCloud(); });
 }
+/* كل رسم بيفك المجسّم القديم ويركّب الجديد — مفيش مشاهد بتفضل شغالة في الخلفية. */
+(function(){
+  var base = render;
+  render = function(){
+    try{ dispose3d(); }catch(e){}
+    base();
+    try{ paint3d(); }catch(e){}
+  };
+})();
 </script>
 <script>
 /* سبلاش: العلامة على نفس لون خلفية التطبيق، وبعدها التطبيق زي ما هو —
