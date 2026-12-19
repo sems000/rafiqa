@@ -173,6 +173,19 @@ canvas.prev{background:#111}
 @keyframes fx1{0%,32%{opacity:1}33%,100%{opacity:0}}
 @keyframes fx2{0%,32%{opacity:0}33%,65%{opacity:1}66%,100%{opacity:0}}
 @keyframes fx3{0%,65%{opacity:0}66%,100%{opacity:1}}
+
+/* ---- يومياتي ---- */
+.jrn-wrap{display:flex;flex-direction:column;min-height:100dvh}
+.jrn-head{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;padding:12px 14px;background:#FBF6F2;border-bottom:1px solid #E9DCD5}
+.jrn-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.jrn-body>*:first-child{margin-top:auto}
+.jrn-day{align-self:center;font-size:11px;color:#8a7f79;background:#F1E7E0;padding:3px 10px;border-radius:999px;margin:6px 0}
+.jrn-row{display:flex;justify-content:flex-start}
+.jrn-b{max-width:80%;background:#fff;border:1px solid #E9DCD5;border-radius:14px;padding:9px 12px;font-size:14px;line-height:1.75;white-space:pre-wrap;word-break:break-word}
+.jrn-t{font-size:10.5px;color:#9a8f88;margin-top:4px;direction:ltr;text-align:left}
+.jrn-empty{align-self:center;text-align:center;color:#9a8f88;font-size:13px;margin-top:48px;line-height:1.9}
+.jrn-send{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 12px;background:#FBF6F2;border-top:1px solid #E9DCD5}
+.jrn-send textarea{flex:1;resize:none;min-height:44px;max-height:120px;border-radius:14px;padding:10px 12px;font-family:inherit;font-size:14px}
 </style>
 </head>
 <body>
@@ -335,7 +348,7 @@ var MEALS = [
    proteinFam:['dairy','egg'], carbPref:null}
 ];
 
-var DAYNAMES = ['الأحد','الاتنين','الثلاثاء','الأربع','الجمعة','السبت','الحد'];
+var DAYNAMES = ['الأحد','الاتنين','الثلاثاء','الأربع','الخميس','الجمعة','السبت'];
 
 /* ============ حالة ============ */
 function defState(){
@@ -553,6 +566,9 @@ function render(){
     app.innerHTML = viewBlock();
   } else if(S.ui.screen === 'hidden'){
     app.innerHTML = viewHidden();
+  } else if(S.ui.screen === 'journal'){
+    app.innerHTML = viewJournal();
+    setTimeout(jrnScroll, 60);
   } else if(S.ui.screen === 'auth'){
     app.innerHTML = viewAuth();
   } else if(S.ui.screen === 'admin'){
@@ -928,6 +944,9 @@ function viewProfile(){
     '<p class="muted" style="font-size:12.5px;margin-top:10px">حرق أساسي '+fmt(t.bmr)+' · حرق كلي '+fmt(t.tdee)+' سعرة.</p></div>';
 
   if(!inShell()){
+    h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">يومياتي</h3>' +
+      '<p class="muted" style="font-size:12.5px;margin-bottom:8px">اكتبي عن يومك في سطور قصيرة. بتتحفظ على حسابك.</p>' +
+      '<button class="btn sm" data-a="jrn-open">افتحي اليوميات</button></div>';
     h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">تثبيت التطبيق</h3>' +
       '<p class="muted" style="font-size:12.5px">لو فتحتي الصفحة من لينك على النت، تقدري تثبتيها كتطبيق على الشاشة الرئيسية.</p>' +
       '<button class="btn ghost" style="margin-top:10px" data-a="install">ثبّتي على الشاشة</button>' +
@@ -959,6 +978,63 @@ function viewProfile(){
 
   h += '<div class="hidden-tiny" id="ver">الإصدار 2.1 · 2026-12-19</div>';
   return h;
+}
+
+/* ============ يومياتي: شات من غير ردود ============ */
+function jrnList(){
+  S.journal = S.journal || [];
+  return S.journal.slice().sort(function(a, b){ return String(a.at) < String(b.at) ? -1 : 1; });
+}
+function jrnDayLabel(d){
+  var today = new Date();
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  var t = today.getFullYear() + '-' + p(today.getMonth() + 1) + '-' + p(today.getDate());
+  var y = new Date(Date.now() - 86400000);
+  var ys = y.getFullYear() + '-' + p(y.getMonth() + 1) + '-' + p(y.getDate());
+  if(d === t) return 'النهارده';
+  if(d === ys) return 'امبارح';
+  return d;
+}
+function jrnTime(at){
+  try{
+    var d = new Date(at); if(isNaN(d.getTime())) return '';
+    var p = function(n){ return (n < 10 ? '0' : '') + n; };
+    return p(d.getHours()) + ':' + p(d.getMinutes());
+  }catch(e){ return ''; }
+}
+function viewJournal(){
+  var list = jrnList(), h = '<div class="jrn-wrap">';
+  h += '<div class="jrn-head"><b style="font-size:16px;flex:1">يومياتي</b>' +
+    '<button class="btn sm ghost" data-a="jrn-back">رجوع</button></div>';
+  h += '<div class="jrn-body" id="jrn-body">';
+  if(!list.length){
+    h += '<div class="jrn-empty">مساحة تكتبي فيها يومك.<br>مفيش ردود هنا — إنتي وبس.</div>';
+  }else{
+    var lastDay = '';
+    list.forEach(function(e){
+      var day = String(e.at || '').slice(0, 10);
+      if(day && day !== lastDay){ h += '<div class="jrn-day">' + esc(jrnDayLabel(day)) + '</div>'; lastDay = day; }
+      h += '<div class="jrn-row me"><div class="jrn-b">' + esc(e.body) +
+        '<div class="jrn-t">' + esc(jrnTime(e.at)) + '</div></div></div>';
+    });
+  }
+  h += '</div>';
+  h += '<div class="jrn-send"><textarea id="jrn-in" rows="1" placeholder="اكتبي حاجة عن يومك…"></textarea>' +
+    '<button class="btn sm" data-a="jrn-send">إرسال</button></div>';
+  h += '</div>';
+  return h;
+}
+function jrnScroll(){ var b = document.getElementById('jrn-body'); if(b) b.scrollTop = b.scrollHeight; }
+function jrnSend(){
+  var el = document.getElementById('jrn-in');
+  var txt = el ? String(el.value || '').trim() : '';
+  if(!txt) return;
+  if(!SB.user){ toast('اليوميات محتاجة حساب'); return; }
+  var at = new Date().toISOString();
+  S.journal = S.journal || [];
+  S.journal.push({id: jrnUuid(), at: at, body: txt.slice(0, 2000)});
+  save(); render();
+  pushAll(false);
 }
 
 /* ============ البوابة المخفية ============ */
@@ -995,7 +1071,7 @@ function viewRecSetup(){
   var h = '<div class="sheet"><div class="hd"><div class="row between"><h1>مساحة خاصة</h1>' +
     '<button class="btn sm ghost" data-a="rec-hide">إخفاء</button></div></div>' +
     '<main class="wrap" style="padding-top:6px;padding-bottom:30px">';
-  h += '<div class="card"><p style="font-size:14px">اللي هنا بينك وبين نفسك، ومحفوظ على تليفونك بس. مش هنستخدم كلام لوم أو عيب. ' +
+  h += '<div class="card"><p style="font-size:14px">اللي هنا بينك وبين نفسك، وبيتحفظ في حسابك بس. مش هنستخدم كلام لوم أو عيب. ' +
     'الإدمان على الإباحية حاجة كتير من الناس بتمر بيها، وبتتغير بالخطوات مش بالخنقة.</p>' +
     '<p class="muted" style="font-size:12.5px">التطبيق مش بديل عن علاج نفسي. لو حسّيتي إن الحالة شديدة أو معاها اكتئاب أو قلق، اطلبي مساعدة مختص، وده مش ضعف.</p></div>';
 
@@ -1527,6 +1603,9 @@ function onAction(a, el){
     case 'parse-go': parseGo(); break;
     case 'parse-mic': startParseMic(); break;
     case 'parse-confirm': parseConfirm(); break;
+    case 'jrn-open': S.ui.screen = 'journal'; save(); render(); break;
+    case 'jrn-back': S.ui.screen = null; S.ui.tab = 'profile'; save(); render(); break;
+    case 'jrn-send': jrnSend(); break;
     case 'parse-retry': S.ui.screen = null; S.ui.onb = 0; S.ui.parsed = null; save(); render(); break;
     case 'parse-act': S.ui.parsed.activity = el.dataset.v; render(); break;
     case 'parse-goal': S.ui.parsed.goal = el.dataset.v; render(); break;
@@ -2399,7 +2478,7 @@ var CONFLICT = {health_profiles:'user_id', private_profiles:'user_id',
   weight_logs:'user_id,log_date', measurements:'user_id,log_date',
   day_logs:'user_id,log_date', private_days:'user_id,log_date',
   workout_plans:'user_id,week,slot', workout_logs:'user_id,log_date,slot',
-  journal_entries:'user_id,log_date'};
+  journal_entries:'id'};
 
 function lsGet(k, d){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
 function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
@@ -2442,6 +2521,21 @@ function privateDayRows(uid){
   Object.keys(done).forEach(function(d){ row(d).tasks_done = { idx: done[d] }; });
   return Object.keys(map).map(function(k){ return map[k]; });
 }
+/* معرّف ثابت لملاحظات المساحة الخاصة (يوم واحد = صف واحد) */
+function noteId(u, d){
+  var s = String(u) + '|' + String(d), h1 = 0x811c9dc5, h2 = 0x01000193;
+  for(var i = 0; i < s.length; i++){
+    h1 = ((h1 ^ s.charCodeAt(i)) * 16777619) >>> 0;
+    h2 = (h2 + s.charCodeAt(i) * (i + 7)) >>> 0;
+  }
+  var hx = function(n){ return ('00000000' + n.toString(16)).slice(-8); };
+  var a = hx(h1) + hx(h2) + hx((h1 ^ h2) >>> 0) + hx((h1 + h2) >>> 0);
+  return a.slice(0,8) + '-' + a.slice(8,12) + '-4' + a.slice(13,16) + '-8' + a.slice(17,20) + '-' + a.slice(20,32);
+}
+function jrnUuid(){
+  try{ if(window.crypto && crypto.randomUUID) return crypto.randomUUID(); }catch(e){}
+  return noteId('j' + Date.now() + Math.random(), String(Math.random()));
+}
 function rowsFromState(){
   var out = {};
   if(!SB.user || !S.profile) return out;
@@ -2477,9 +2571,14 @@ function rowsFromState(){
       byDay[n.date] = byDay[n.date] ? byDay[n.date] + '\n\n' + n.text : n.text;
     });
     out.journal_entries = Object.keys(byDay).map(function(d){
-      return {user_id: u, log_date: d, body: byDay[d]};
+      return {id: noteId(u, d), user_id: u, log_date: d, body: byDay[d], at: d + 'T12:00:00.000Z', kind: 'note'};
     });
   }
+  (S.journal || []).forEach(function(e){
+    if(!e || !e.id || !e.body) return;
+    out.journal_entries.push({id: e.id, user_id: u, log_date: String(e.at || '').slice(0,10),
+      body: e.body, at: e.at, kind: 'journal'});
+  });
   out.workout_plans = workoutPlanRows(u);
   out.workout_logs = workoutLogRows(u);
   if(S.acct.privSync && S.recovery){
@@ -2581,11 +2680,20 @@ function mergeServer(res){
     }, 800);
   }
 
-  if(S.recovery && jn.length){
+  var jnNotes = (jn || []).filter(function(r){ return (r.kind || 'note') !== 'journal'; });
+  var jnChat = (jn || []).filter(function(r){ return r.kind === 'journal'; });
+  if(jnChat.length){
+    var haveJ = {};
+    (S.journal || []).forEach(function(e){ if(e && e.id) haveJ[e.id] = 1; });
+    S.journal = (S.journal || []).concat(jnChat.filter(function(r){ return r.id && !haveJ[r.id]; })
+      .map(function(r){ return {id:r.id, at:r.at, body:r.body}; }));
+    S.journal.sort(function(a, b){ return String(a.at) < String(b.at) ? -1 : 1; });
+  }
+  if(S.recovery && jnNotes.length){
     S.recovery.notes = S.recovery.notes || [];
     var haveT = {};
     S.recovery.notes.forEach(function(n){ haveT[n.date + '|' + n.text] = 1; });
-    jn.forEach(function(r){
+    jnNotes.forEach(function(r){
       String(r.body || '').split(/\n{2,}/).forEach(function(t){
         t = t.trim();
         if(t && !haveT[r.log_date + '|' + t]){
@@ -2654,7 +2762,7 @@ function pullAll(){
       c.from('profiles').select('name,role,allow_admin_view').eq('id', u).maybeSingle(),
       c.from('workout_plans').select('*').eq('user_id', u).order('week'),
       c.from('workout_logs').select('*').eq('user_id', u).order('log_date'),
-      c.from('journal_entries').select('log_date,body').eq('user_id', u).order('log_date')
+      c.from('journal_entries').select('id,log_date,body,at,kind').eq('user_id', u).order('at')
     ]);
   }).then(function(res){
     mergeServer(res);
@@ -2888,12 +2996,12 @@ function privSyncCard(){
   if(!cloudOn()) return '';
   var h = '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">الخصوصية</h3>';
   if(!SB.user){
-    h += '<p class="muted" style="font-size:12.5px">اللي هنا محفوظ على تليفونك بس. لو عملتي حساب تقدر تخزّنيه على السيرفر، اختياري.</p>' +
+    h += '<p class="muted" style="font-size:12.5px">اللي هنا محفوظ على حسابك على السيرفر زي باقي بياناتك.</p>' +
       '<button class="btn sm ghost" style="margin-top:8px" data-a="auth-open" data-v="up">اعملي حساب</button></div>';
     return h;
   }
   h += '<p class="muted" style="font-size:12px">الجزء الخاص بيتحفظ على حسابك على السيرفر زي بقية بياناتك، عشان تقدري ترجعيه من أي جهاز.</p>';
-  h += '<p class="muted" style="font-size:11.5px;margin-top:8px">اليوميات بتتخزن على حسابك زي بقية البيانات. الجزء الخاص بس هو اللي محتاج تفعّليه بنفسك.</p></div>';
+  h += '<p class="muted" style="font-size:11.5px;margin-top:8px">اليوميات بتتخزن على حسابك زي بقية البيانات.</p></div>';
   return h;
 }
 
