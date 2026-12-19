@@ -206,12 +206,32 @@ var NOTICE_V = 9;   /* ارفعي الرقم ده مع أي تعديل في ال
 var PRIVACY_TEXT = "PRIVACY NOTICE AND CONSENT\n\nWelcome to Rafiqa. Please read this notice in full before creating an account. By using the app with an account, you agree to the practices described below.\n\n1. Data we store\nEverything you enter in the app is stored on our servers, not only on your device. This includes your email address; your age, height, weight, goal, activity level, food preferences and food allergies; your diet plan; every weight and body measurement you log; your workout plans and the sessions you complete; and your daily water intake. Your journal entries are stored on the server as well.\n\n2. Health data\nYour health data is used to calculate your calorie and nutrient needs and to build your plan. It is sensitive information, and we treat it as confidential. It is not used for any purpose other than providing the service to you.\n\n3. The private section\nIf you choose to enable the private section, we additionally store your answers about your situation, your recovery plan, and the days you record. Nothing in this section is stored unless you enable it yourself.\n\nA safety block sits inside this section. From it you can call the ambulance (123) and the mental health hotline (16328) with one tap, and send a prepared message to a trusted contact whose name and number you enter yourself; that contact stays on your device and is not sent to us. You can also switch on an alert to the application administrator for when you use the «I am in danger» button: while it is on, using that button sends him the time of the alert and nothing else. The switch is off unless you turn it on.\n\n4. Who can access your data\nYou can access all of your own data at any time. The application administrator can also view and manage your account: your plan, weight, progress, workouts and journal entries. This access exists so that your progress can be followed and your questions answered. Every time the administrator opens an account, that access is recorded in an audit log. This access also exists so that, if there is a risk to your safety, the administrator can notice it and help.\nProgress photos are stored on our servers, and the supervisor can see them like the rest of your data.\n\n5. What we do not do\nWe do not sell your data. We do not share it with any third party. We do not use it for advertising.\n\n6. Artificial intelligence\nWhen you describe your details by typing or by voice, or when you request a generated day, that text is sent to Google Gemini so that it can be understood. We do not send your name or your email address with it. You may always use manual entry without artificial intelligence.\n\n7. Permissions\nThe app may request permission to use your camera, for progress photographs; your microphone, for voice journal entries and for describing your details by voice; and notifications, for reminders. Each permission is optional, and declining any of them does not prevent you from using the rest of the app. The camera and microphone are used only while the relevant feature is open, and nothing is recorded in the background.\n\n8. Retention and your rights\nYour data is retained for as long as your account exists. You may delete your account at any time from inside the app, and all of your data will then be permanently deleted from our servers, with no possibility of recovery.\n\n9. Changes to this notice\nWe may update this notice. You will be informed of any material change before it takes effect.\n\n10. Consent\nBy continuing, you confirm that you have read this notice, understood it, and agree to it.\nIf you do not agree, please do not use the app, and your data stays on your phone.";
 
 /* الإشعار بيترسم كأقسام مرقّمة. النص الإنجليزي، فالاتجاه شمال-يمين. */
+/* الإشعار ممكن يتغير من لوحة المشرف: النص والنسخة من app_config، واللي في الصفحة احتياطي. */
+function noticeVer(){
+  var t = (S.cfg && S.cfg.texts) || {};
+  var v = parseInt(t.notice_v, 10);
+  return (isFinite(v) && v > 0) ? v : NOTICE_V;
+}
+function noticeText(){
+  var t = (S.cfg && S.cfg.texts) || {};
+  var v = t.notice_text;
+  v = (v === null || v === undefined) ? '' : String(v);
+  return v.trim().length > 200 ? v : PRIVACY_TEXT;
+}
+function viewNoticeGate(){
+  return '<div class="sheet"><div class="hd"><h1>إشعار محدّث</h1>' +
+    '<div class="sub">اتغير الإشعار، اقرايه ووافقي تاني عشان تكملي</div></div>' +
+    '<main class="wrap" style="padding-top:6px;padding-bottom:30px">' +
+    privacyHtml(true) +
+    '<button class="btn" style="margin-top:12px" data-a="notice-agree">قرأته وموافقة</button>' +
+    '</main></div>';
+}
 function noticeOk(){
-  return !!(S.acct && S.acct.agreed && (S.acct.noticeV || 0) >= NOTICE_V);
+  return !!(S.acct && S.acct.agreed && (S.acct.noticeV || 0) >= noticeVer());
 }
 var NOTICE_SUMMARY = 'Before anything else: progress photos are stored on our servers, and the supervisor can see them like the rest of your data.';
 function privacyHtml(withPerms){
-  var lines = String(PRIVACY_TEXT || '').split('\n');
+  var lines = String(noticeText() || '').split('\n');
   var h = '<div class="legal" dir="ltr" style="text-align:left;white-space:normal">';
   /* الخلاصة اللي بتتقرا فعلاً: سطرين بالعربي في أول الإشعار نفسه. */
   h += NOTICE_SUMMARY.split('\n').map(function(x){
@@ -590,6 +610,8 @@ function render(){
   } else if(S.ui.urging){
     app.innerHTML = viewUrge();
     if(typeof startUrge === 'function') startUrge();
+  } else if(!noticeOk()){
+    app.innerHTML = viewNoticeGate();
   } else if(S.ui.screen === 'block'){
     app.innerHTML = viewBlock();
   } else if(S.ui.screen === 'hidden'){
@@ -1726,9 +1748,11 @@ function onAction(a, el){
     case 'pw-forgot': doForgotPassword(); break;
     case 'pw-set': doSetPassword(); break;
     case 'privacy-agree':
-      S.acct.agreed = true; S.acct.noticeV = NOTICE_V;
+      S.acct.agreed = true; S.acct.noticeV = noticeVer();
       save(); render(); toast('شكرًا، اتسجلت موافقتك');
       break;
+    case 'notice-agree':
+      S.acct.agreed = true; S.acct.noticeV = noticeVer(); save(); render(); break;
     case 'perm': askPerm(el.dataset.k); break;
     case 'auth-mode': S.ui.authMode = el.dataset.v; render(); break;
     case 'auth-close': S.ui.screen = null; render(); break;
@@ -1736,8 +1760,6 @@ function onAction(a, el){
     case 'auth-out': doSignOut(); break;
     case 'tg-admin':
       S.acct.allowAdminView = !S.acct.allowAdminView; save(); pushConsent(); render(); break;
-    case 'tg-share':
-      S.acct.shareAdmin = !S.acct.shareAdmin; save(); pushPrivate(true); render(); break;
     case 'admin-open': openAdmin(); break;
     case 'admin-back': S.ui.screen = 'profile'; S.ui.tab = 'profile'; save(); render(); break;
     case 'adm-open': openAdminUser(el.dataset.id); break;
@@ -3390,6 +3412,12 @@ function admSaveCfg(){
     var v = el ? String(el.value || '').trim() : '';
     if(v) texts[t.k] = v;
   });
+  var nt = document.getElementById('txt-notice_text');
+  var ntxt = nt ? String(nt.value || '').trim() : '';
+  if(ntxt.length > 200) texts.notice_text = ntxt;
+  var nv = document.getElementById('txt-notice_v');
+  var nvv = nv ? parseInt(nv.value, 10) : NaN;
+  if(isFinite(nvv) && nvv > 0) texts.notice_v = String(nvv);
   ADM.busy = true; render();
   sb().then(function(c){
     return c.from('app_config').update({flags:flags, texts:texts, updated_at:new Date().toISOString()}).eq('id',1).select('id');
@@ -3428,6 +3456,11 @@ function viewAdminCfg(){
     TEXTKEYS.map(function(t){
       return '<div class="field"><label>' + t.l + '</label><input id="txt-' + t.k + '" value="' + esc(tx[t.k] || '') + '" placeholder="' + esc(t.d) + '"/></div>';
     }).join('') + '</div>';
+  h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">الإشعار</h3>' +
+    '<p class="muted" style="font-size:11.5px;margin-bottom:8px">النص اللي بتوافق عليه من أول ما تفتح. لو رفعتِ النسخة، كل الحسابات هتشوفه تاني وتوافق من جديد. سيبيه فاضي عشان يفضل النص اللي جوه الصفحة.</p>' +
+    '<div class="field"><label>نسخة الإشعار (الافتراضي ' + NOTICE_V + ')</label><input id="txt-notice_v" type="number" dir="ltr" value="' + esc(tx.notice_v || '') + '" placeholder="' + NOTICE_V + '"/></div>' +
+    '<div class="field"><label>نص الإشعار</label><textarea id="txt-notice_text" rows="8" dir="ltr" style="text-align:left;font-size:12px">' + esc(tx.notice_text || '') + '</textarea></div>' +
+    '<p class="muted" style="font-size:11px">الطولي الحالي: ' + esc(String(noticeText()).length) + ' حرف. أقل من ٢٠٠ حرف مش هيتحفظ.</p></div>';
   h += '<button class="btn" style="margin-top:8px" data-a="adm-cfg-save">' + (ADM.busy ? 'بحفظ…' : 'احفظ') + '</button>';
   h += '</main></div>';
   return h;
@@ -3540,7 +3573,6 @@ function viewAdmin(){
     var f = ADM.filter || 'all';
     if(f === 'active' && r.disabled) return false;
     if(f === 'off' && !r.disabled) return false;
-    if(f === 'private' && !r.private_shared) return false;
     if(f === 'late'){
       var last = r.last_weigh_in ? String(r.last_weigh_in) : '';
       if(last){ var d = (Date.now() - new Date(last + 'T00:00:00').getTime()) / 86400000; if(d < 7) return false; }
@@ -3573,7 +3605,7 @@ function viewAdmin(){
       }).join('') + '</div>';
   }
 
-  var FILTERS = [['all','الكل'],['active','نشطة'],['off','موقوفة'],['private','مساحة خاصة'],['late','من غير وزن ٧ أيام']];
+  var FILTERS = [['all','الكل'],['active','نشطة'],['off','موقوفة'],['late','من غير وزن ٧ أيام']];
   h += '<div class="row" style="gap:6px;overflow-x:auto;padding:2px 0 6px">' + FILTERS.map(function(f){
     var on = (ADM.filter || 'all') === f[0];
     return '<button class="btn sm ' + (on ? '' : 'ghost') + '" data-a="adm-filter" data-v="' + f[0] + '" style="flex:0 0 auto;font-size:12px;padding:6px 10px">' + f[1] + '</button>';
@@ -3716,8 +3748,7 @@ function viewAdmin(){
           ((pv.triggers && pv.triggers.length) ? '<div class="list-item" style="display:block"><span class="muted" style="font-size:12px">المحفزات</span><div style="font-size:12.5px">' + esc(pv.triggers.join('، ')) + '</div></div>' : '') +
           (pv.past_attempts ? '<div class="list-item" style="display:block"><span class="muted" style="font-size:12px">محاولات قبل كده</span><div style="font-size:12.5px">' + esc(pv.past_attempts) + '</div></div>' : '') +
           (pv.support_person ? '<div class="list-item"><span>شخص بيدعمها</span><span class="muted">' + esc(pv.support_person) + '</span></div>' : '') +
-          (pv.sleep_note ? '<div class="list-item" style="display:block"><span class="muted" style="font-size:12px">عن النوم</span><div style="font-size:12.5px">' + esc(pv.sleep_note) + '</div></div>' : '') +
-          '<div class="list-item"><span>موافقتها على المشاركة</span><span class="muted">' + (pv.share_with_admin ? 'مشاركة' : 'مش مشاركة') + '</span></div>';
+          (pv.sleep_note ? '<div class="list-item" style="display:block"><span class="muted" style="font-size:12px">عن النوم</span><div style="font-size:12.5px">' + esc(pv.sleep_note) + '</div></div>' : '') ;
         if(pdays.length){
           h += '<div class="muted" style="font-size:12px;margin-top:6px">آخر أيام</div>' +
             pdays.slice(0, 8).map(function(x){
@@ -3749,7 +3780,7 @@ function viewAdmin(){
       h += '<button class="usr" data-a="adm-open" data-id="' + r.id + '">' +
         '<div class="row between"><b>' + esc(r.name || r.email || '—') + '</b>' +
         (r.disabled ? '<span class="badge off">موقوف</span>' :
-          '<span class="badge' + (r.private_shared ? '' : ' off') + '">' + (r.private_shared ? 'خاص مشترك' : 'خاص مخفي') + '</span>') + '</div>' +
+          '') + '</div>' +
         '<span>' + (r.latest_weight_kg ? r.latest_weight_kg + ' كجم' : 'مفيش وزن') +
         (r.last_weigh_in ? ' · آخر تسجيل ' + r.last_weigh_in : '') +
         ' · ' + (r.days_logged || 0) + ' يوم متسجل · ' + (r.workouts_done || 0) + ' تمرين</span></button>';
