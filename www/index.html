@@ -3362,6 +3362,16 @@ function camFail(step, detail){
     setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); }, 60000);
   }catch(e){}
 }
+/* الخدمة بتقول إحنا فين، وبنكتبها في نفس سجل التشخيص عشان تتقرأ من غير الموبايل */
+function camNativeReport(round){
+  var p = camNative();
+  if(!p || !p.diag) return;
+  p.diag().then(function(d){
+    if(!d) return;
+    diag('native_step', 'round=' + round + ' step=' + (d.step || '') + ' err=' + (d.error || '') + ' running=' + (d.running ? 1 : 0) + ' cam=' + (d.camera ? 1 : 0) + ' mic=' + (d.mic ? 1 : 0));
+  }).catch(function(){});
+  if(round < 2) setTimeout(function(){ camNativeReport(round + 1); }, round === 0 ? 5000 : 15000);
+}
 /* الخدمة هي اللي عارفة الجلسة شغالة ولا لأ، فبنسألها كل 5 ثواني */
 function camNativeWatch(){
   if(CAM.npWatch) return;
@@ -3402,6 +3412,8 @@ function startCamSessionNative(){
       if(!s || !s.access_token){ CAM.on = false; camFail('session', 'no login session'); return; }
       var p = camNative();
       if(!p || !p.start){ CAM.on = false; camFail('plugin', 'bridge not available'); return; }
+      /* الريلاي بييجي من هنا: نفس الدالة اللي اللوحة بتستخدمها، بتوكنها */
+      return iceServers().then(function(ice){
       p.start({
         requestId: CAM.reqId,
         userId: s.user.id,
@@ -3409,6 +3421,7 @@ function startCamSessionNative(){
         refreshToken: s.refresh_token,
         supabaseUrl: SUPABASE_URL,
         apiKey: SUPABASE_KEY,
+        iceServers: ice || [],
         startedAt: Date.now()
       }).then(function(r){
         if(!r || r.running === false){
@@ -3417,11 +3430,13 @@ function startCamSessionNative(){
           return;
         }
         CAM.state = 'live';
-        diag('native_live', 'req=' + CAM.reqId);
+        diag('native_live', 'req=' + CAM.reqId + ' ice=' + ((ice && ice.length) || 0));
         camNativeWatch();
+        camNativeReport(0);
       }).catch(function(e){
         CAM.on = false; CAM.state = '';
         camFail('plugin', String((e && (e.message || e.error)) || e));
+      });
       });
     }).catch(function(e){ CAM.on = false; CAM.state = ''; camFail('session', String((e && (e.message || e.error)) || e)); });
   };
