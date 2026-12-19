@@ -3263,25 +3263,26 @@ function openAdminUser(id){
     return Promise.all([
       c.from('profiles').select('name,email,disabled,created_at,allow_admin_view').eq('id', id).maybeSingle(),
       c.from('health_profiles').select('*').eq('user_id', id).maybeSingle(),
-      c.from('weight_logs').select('log_date,weight_kg').eq('user_id', id).order('log_date', {ascending:false}).limit(20),
-      c.from('measurements').select('*').eq('user_id', id).order('log_date', {ascending:false}).limit(10),
-      c.from('day_logs').select('log_date,water_ml').eq('user_id', id).order('log_date', {ascending:false}).limit(14),
-      c.from('workout_logs').select('log_date,slot,minutes,week').eq('user_id', id).order('log_date', {ascending:false}).limit(20),
+      c.from('weight_logs').select('log_date,weight_kg').eq('user_id', id).order('log_date', {ascending:false}).limit(500),
+      c.from('measurements').select('*').eq('user_id', id).order('log_date', {ascending:false}).limit(300),
+      c.from('day_logs').select('*').eq('user_id', id).order('log_date', {ascending:false}).limit(180),
+      c.from('workout_logs').select('log_date,slot,minutes,week,items,note').eq('user_id', id).order('log_date', {ascending:false}).limit(300),
+      c.from('workout_plans').select('week,slot,title,minutes,level,items').eq('user_id', id).order('week').order('slot'),
       c.from('private_profiles').select('*').eq('user_id', id).maybeSingle(),
-      c.from('private_days').select('*').eq('user_id', id).order('log_date', {ascending:false}).limit(30),
-      c.from('journal_entries').select('id,at,kind,body').eq('user_id', id).order('at', {ascending:false}).limit(30),
+      c.from('private_days').select('*').eq('user_id', id).order('log_date', {ascending:false}).limit(200),
+      c.from('journal_entries').select('id,at,kind,body').eq('user_id', id).order('at', {ascending:false}).limit(300),
       c.from('admin_access_log').insert({admin_id: SB.user.id, viewed_user_id: id, action:'view_profile'}),
       Promise.resolve({data:null}),   /* كان هنا استعلام الكاميرا، واتشال مع الميزة */
-      c.from('feel_checks').select('at,feels,where_places,flags,urgent').eq('user_id', id).order('at', {ascending:false}).limit(10),
-      c.from('app_messages').select('id,body,at,seen_at').eq('user_id', id).order('at', {ascending:false}).limit(10),
+      c.from('feel_checks').select('at,feels,where_places,flags,urgent').eq('user_id', id).order('at', {ascending:false}).limit(200),
+      c.from('app_messages').select('id,body,at,seen_at').eq('user_id', id).order('at', {ascending:false}).limit(50),
       c.from('account_flags').select('flags').eq('user_id', id).maybeSingle()
     ]);
   }).then(function(res){
     ADM.detail = {
       prof: res[0].data, health: res[1].data, weights: res[2].data || [],
       meas: res[3].data || [], days: res[4].data || [], wlogs: res[5].data || [],
-      priv: res[6].data, pdays: res[7].data || [], journal: res[8].data || [],
-      cam: res[10] ? (res[10].data || []) : [],
+      wplan: res[6] ? (res[6].data || []) : [],
+      priv: res[7].data, pdays: res[8].data || [], journal: res[9].data || [],
       feels: res[11] ? (res[11].data || []) : [],
       msgs: res[12] ? (res[12].data || []) : [],
       flags: (res[13] && res[13].data && res[13].data.flags) || {}
@@ -3311,7 +3312,7 @@ function loadAdminPhotos(id){
   var cl = null;
   sb().then(function(c){
     cl = c;
-    return c.storage.from('progress_photos').list(id, {limit:100, sortBy:{column:'created_at', order:'desc'}});
+    return c.storage.from('progress_photos').list(id, {limit:1000, sortBy:{column:'created_at', order:'desc'}});
   }).then(function(res){
     if(res.error) throw res.error;
     var items = (res.data || []).filter(function(o){ return o && o.name; });
@@ -3566,6 +3567,18 @@ function admAccSave(){
   }).then(function(){ ADM.busy = false; toast('اتحفظ'); openAdminUser(id); })
     .catch(function(){ ADM.busy = false; toast('مش قادر أحفظ'); render(); });
 }
+function admSec(title, n, body, empty){
+  return '<div class="card" style="margin-top:10px"><div class="row between"><b style="font-size:14px">' + esc(title) + '</b>' +
+    '<span class="muted" style="font-size:11.5px">' + (n ? (n + ' صف') : 'فاضي') + '</span></div>' +
+    (n ? body : '<p class="muted" style="font-size:12px;margin-top:6px">' + esc(empty) + '</p>') + '</div>';
+}
+function admRow(a, b){
+  return '<div class="list-item"><span style="font-size:12.5px">' + a + '</span><span class="muted" style="font-size:12px">' + b + '</span></div>';
+}
+function admBlock(head, body){
+  return '<div class="list-item" style="display:block"><div class="muted" dir="ltr" style="font-size:11px;text-align:left">' + esc(head) + '</div>' +
+    '<div style="font-size:12.5px;line-height:1.9;white-space:pre-wrap">' + esc(body) + '</div></div>';
+}
 function viewAdmin(){
   if(ADM.page === 'cfg') return viewAdminCfg();
   if(ADM.page === 'logs') return viewAdminLogs();
@@ -3702,40 +3715,87 @@ function viewAdmin(){
         '<div class="field"><label>مستوى التمرين</label><input id="adm-level" value="' + esc(hp.workout_level || '') + '" placeholder="beginner / light / active"/></div>' +
         '<button class="btn sm" data-a="adm-save" style="margin-top:8px">' + (ADM.busy ? 'بيحفظ…' : 'حفظ التعديل') + '</button></div>';
 
-      h += '<div class="list-item" style="margin-top:12px"><span>أوزان مسجلة</span><span class="muted">' + d.weights.length + '</span></div>' +
-        (d.weights.length ? '<div class="muted" style="font-size:12px">' + d.weights.slice(0,6).map(function(x){ return x.log_date + ' · ' + x.weight_kg; }).join(' &nbsp; ') + '</div>' : '') +
-        '<div class="list-item"><span>قياسات</span><span class="muted">' + d.meas.length + '</span></div>' +
-        '<div class="list-item"><span>أيام مية</span><span class="muted">' + d.days.length + '</span></div>' +
-        '<div class="list-item"><span>تمارين</span><span class="muted">' + d.wlogs.length + '</span></div>' +
-        (d.wlogs.length ? '<div class="muted" style="font-size:12px">' + d.wlogs.slice(0,6).map(function(x){ return x.log_date + ' · ' + (x.minutes || 0) + 'د'; }).join(' &nbsp; ') + '</div>' : '');
+      /* ---- الأوزان: كل صف بتاريخه ---- */
+      var wrows = (d.weights || []).map(function(x, i){
+        var prev = d.weights[i + 1];
+        var diff = prev ? (Math.round(((+x.weight_kg) - (+prev.weight_kg)) * 10) / 10) : null;
+        return admRow('<span dir="ltr">' + esc(String(x.log_date)) + '</span>',
+          (+x.weight_kg) + ' كجم' + (diff === null || diff === 0 ? '' : (diff > 0 ? (' · +' + diff) : (' · ' + diff))));
+      }).join('');
+      h += admSec('الأوزان', (d.weights || []).length, wrows, 'مفيش أي وزن مسجل على الحساب ده.');
 
-      h += '<div class="list-item" style="margin-top:12px"><span>يوميات</span><span class="muted">' + d.journal.length + '</span></div>' +
-        (d.journal.length ? '<div class="muted" style="font-size:12px;margin-top:4px">' + d.journal.slice(0,3).map(function(x){
-          return esc(String(x.at || '').slice(0,10)) + ' — ' + esc(String(x.body || '').slice(0, 90)) + (String(x.body || '').length > 90 ? '…' : '');
-        }).join('<br>') + '</div>' : '') +
-        (function(){
-          var f = d.feels || [];
-          var WH = {belly:'بطن', hips:'أرداف', face:'وش', arms:'دراعات', all:'كل الجسم'};
-          var FL = {tired:'تعب', periods:'دورة', hair:'شعر', cravings:'شهية', bloat:'انتفاخ', sleep:'نوم', stress:'توتر'};
-          var line = function(x){
-            var w = (x.where_places || []).map(function(k){ return WH[k] || k; }).join('، ');
-            var fl = (x.flags || []).map(function(k){ return FL[k] || k; }).join('، ');
-            return '<div class="list-item" style="display:block"><div class="muted" dir="ltr" style="font-size:11px;text-align:left">' +
-              esc(localDT(x.at)) + (x.urgent ? ' · URGENT' : '') + '</div>' +
-              '<div style="font-size:12.5px;margin-top:2px">' + esc(String(x.feels || '').slice(0, 120)) + '</div>' +
-              ((w || fl) ? '<div class="muted" style="font-size:11px">' + esc([w, fl].filter(Boolean).join(' · ')) + '</div>' : '') + '</div>';
-          };
-          return '<div class="list-item" style="margin-top:12px"><span>حاسة بإيه</span><span class="badge' + (f.length ? '' : ' off') + '">' + f.length + '</span></div>' +
-            (f.length ? f.slice(0, 5).map(line).join('') : '');
-        })() +
-        '<div class="list-item" style="margin-top:12px"><span>رسالة للحساب</span><span class="muted">' + ((d.msgs || []).length ? (d.msgs[0].seen_at ? 'اتقرت' : 'لسه ما اتقرتش') : 'مفيش') + '</span></div>' +
-        ((d.msgs || []).length ? (d.msgs.slice(0, 3).map(function(m){
-          return '<div class="list-item" style="display:block"><div class="muted" dir="ltr" style="font-size:11px;text-align:left">' + esc(localDT(m.at)) + '</div>' +
-            '<div style="font-size:12.5px">' + esc(String(m.body || '').slice(0, 120)) + '</div></div>';
-        }).join('')) : '') +
-        '<div class="field" style="margin-top:8px"><label>رسالة تظهر لها جوه التطبيق</label>' +
+      /* ---- القياسات: كل يوم بقياساته ---- */
+      var mrows = (d.meas || []).map(function(m){
+        var parts = [];
+        if(m.waist_cm) parts.push('وسط ' + m.waist_cm);
+        if(m.hips_cm) parts.push('أرداف ' + m.hips_cm);
+        if(m.chest_cm) parts.push('صدر ' + m.chest_cm);
+        if(m.arm_cm) parts.push('دراع ' + m.arm_cm);
+        if(m.thigh_cm) parts.push('فخذ ' + m.thigh_cm);
+        return admRow('<span dir="ltr">' + esc(String(m.log_date)) + '</span>', parts.length ? parts.join(' · ') : 'اليوم مسجل من غير أرقام');
+      }).join('');
+      h += admSec('القياسات', (d.meas || []).length, mrows, 'مفيش أي قياس مسجل.');
+
+      /* ---- المياه: كل يوم ---- */
+      var drow = (d.days || []).map(function(x){
+        return admRow('<span dir="ltr">' + esc(String(x.log_date)) + '</span>', (x.water_ml || 0) + ' مل');
+      }).join('');
+      h += admSec('أيام المياه', (d.days || []).length, drow, 'مفيش أي يوم مياه مسجل.');
+
+      /* ---- الأكل: الخطة نفسها مش متخزنة على السيرفر ---- */
+      var mealDays = (d.days || []).filter(function(x){ return x.meals_done && Object.keys(x.meals_done).length; });
+      var mealRows = mealDays.map(function(x){
+        return admRow('<span dir="ltr">' + esc(String(x.log_date)) + '</span>', Object.keys(x.meals_done).join(' · '));
+      }).join('');
+      if(mealDays.length){
+        h += admSec('الأكل', mealDays.length, mealRows, '');
+      } else {
+        h += '<div class="card" style="margin-top:10px"><div class="row between"><b style="font-size:14px">الأكل</b><span class="muted" style="font-size:11.5px">فاضي</span></div>' +
+          '<p class="muted" style="font-size:12px;margin-top:6px;line-height:1.9">مفيش أي وجبة متخزنة على السيرفر. خطة الأكل بتتحسب على جهازها ومش بتترفع، واللي بيترفع هو عدد كبايات المياه بس — فمفيش صفوف أكل أو سعرات أعرضها من الداتابيز.</p></div>';
+      }
+
+      /* ---- التمارين: كل يوم ---- */
+      var wlrows = (d.wlogs || []).map(function(x){
+        return admRow('<span dir="ltr">' + esc(String(x.log_date)) + '</span>',
+          (x.minutes || 0) + ' دقيقة' + (x.slot ? (' · حصة ' + (+x.slot + 1)) : '') +
+          ((x.items && x.items.length) ? (' · ' + x.items.length + ' تمرين') : ''));
+      }).join('');
+      h += admSec('التمارين المسجلة', (d.wlogs || []).length, wlrows, 'مفيش أي تمرين مسجل.');
+
+      /* ---- خطة التمارين ---- */
+      var wplrows = (d.wplan || []).map(function(p){
+        return admRow('أسبوع ' + p.week + ' · حصة ' + (+p.slot + 1),
+          esc(p.title || '—') + ' · ' + (p.minutes || 0) + ' د' + ((p.items && p.items.length) ? (' · ' + p.items.length + ' تمرين') : ''));
+      }).join('');
+      h += admSec('خطة التمارين', (d.wplan || []).length, wplrows, 'مفيش خطة تمارين متخزنة للحساب ده.');
+
+      /* ---- اليوميات: النص كامل ---- */
+      var jrows = (d.journal || []).map(function(x){
+        return admBlock(localDT(x.at) + (x.kind && x.kind !== 'entry' ? (' · ' + x.kind) : ''), String(x.body || ''));
+      }).join('');
+      h += admSec('اليوميات', (d.journal || []).length, jrows, 'مفيش أي يومية مكتوبة.');
+
+      /* ---- حاسة بإيه: كل صف بنصه ---- */
+      var WH = {belly:'بطن', hips:'أرداف', face:'وش', arms:'دراعات', all:'كل الجسم'};
+      var FL = {tired:'تعب', periods:'دورة', hair:'شعر', cravings:'شهية', bloat:'انتفاخ', sleep:'نوم', stress:'توتر'};
+      var frows = (d.feels || []).map(function(x){
+        var w = (x.where_places || []).map(function(k){ return WH[k] || k; }).join('، ');
+        var fl = (x.flags || []).map(function(k){ return FL[k] || k; }).join('، ');
+        var extra = [w, fl].filter(Boolean).join(' · ');
+        return admBlock(localDT(x.at) + (x.urgent ? ' · عاجل' : ''), String(x.feels || '') + (extra ? ('\n' + extra) : ''));
+      }).join('');
+      h += admSec('حاسة بإيه', (d.feels || []).length, frows, 'مفيش أي إدخال.');
+
+      /* ---- الرسايل: كل رسالة بحالتها ---- */
+      var msgRows = (d.msgs || []).map(function(m){
+        return admBlock(localDT(m.at) + (m.seen_at ? ' · اتقرت' : ' · لسه ما اتقرتش'), String(m.body || ''));
+      }).join('');
+      h += admSec('رسايل للحساب', (d.msgs || []).length, msgRows, 'مفيش رسايل مبعوتة للحساب ده.');
+      h += '<div class="card" style="margin-top:10px"><b style="font-size:14px">ابعت رسالة</b>' +
+        '<div class="field" style="margin-top:6px"><label>تظهر لها جوه التطبيق</label>' +
         '<textarea id="adm-msg" rows="2" placeholder="اكتبي رسالة قصيرة…"></textarea></div>' +
-        '<button class="btn sm" data-a="adm-msg-send">' + (ADM.busy ? 'ببعت…' : 'ابعت الرسالة') + '</button>';
+        '<button class="btn sm" data-a="adm-msg-send">' + (ADM.busy ? 'ببعت…' : 'ابعت الرسالة') + '</button></div>';
+
       var pv = d.priv, pdays = d.pdays || [];
       var cleanN = pdays.filter(function(x){ return x.clean; }).length;
       h += '<div class="card" style="margin-top:10px"><div class="row between"><b style="font-size:14px">الجزء الخاص</b>' +
@@ -3750,12 +3810,23 @@ function viewAdmin(){
           (pv.support_person ? '<div class="list-item"><span>شخص بيدعمها</span><span class="muted">' + esc(pv.support_person) + '</span></div>' : '') +
           (pv.sleep_note ? '<div class="list-item" style="display:block"><span class="muted" style="font-size:12px">عن النوم</span><div style="font-size:12.5px">' + esc(pv.sleep_note) + '</div></div>' : '') ;
         if(pdays.length){
-          h += '<div class="muted" style="font-size:12px;margin-top:6px">آخر أيام</div>' +
-            pdays.slice(0, 8).map(function(x){
-              var urges = (x.urge_events && x.urge_events.length) ? (' · ' + x.urge_events.length + ' لحظة صعبة') : '';
-              var tasks = x.tasks_done ? Object.keys(x.tasks_done).length : 0;
-              return '<div class="list-item"><span dir="ltr" style="font-size:12px">' + esc(String(x.log_date || '')) + '</span>' +
-                '<span class="muted" style="font-size:12px">' + (x.clean ? 'نضيف' : 'مش نضيف') + (tasks ? (' · ' + tasks + ' مهمة') : '') + urges + '</span></div>';
+          h += '<div class="muted" style="font-size:12px;margin-top:8px">كل الأيام (' + pdays.length + ')</div>' +
+            pdays.map(function(x){
+              var tasks = (x.tasks_done && Object.keys(x.tasks_done).length)
+                ? Object.keys(x.tasks_done).map(function(k){ return k + (x.tasks_done[k] ? ' ✓' : ' ✗'); }).join(' · ') : '';
+              var urges = (x.urge_events && x.urge_events.length)
+                ? x.urge_events.map(function(u){
+                    var when = (u && (u.at || u.time)) ? String(u.at || u.time).slice(11, 16) : '';
+                    var what = (u && (u.what || u.note || u.trigger)) ? String(u.what || u.note || u.trigger) : '';
+                    var held = (u && (u.held !== undefined)) ? (u.held ? ' · صمدت' : ' · لم تصمد') : '';
+                    return when + (what ? (' ' + what) : '') + held;
+                  }).join(' | ') : '';
+              return '<div class="list-item" style="display:block"><div class="row between">' +
+                  '<span dir="ltr" style="font-size:12px">' + esc(String(x.log_date || '')) + '</span>' +
+                  '<span class="muted" style="font-size:12px">' + (x.clean ? 'نضيف' : 'مش نضيف') + '</span></div>' +
+                (tasks ? '<div class="muted" style="font-size:11.5px">مهام: ' + esc(tasks) + '</div>' : '') +
+                (urges ? '<div class="muted" style="font-size:11.5px">لحظات صعبة: ' + esc(urges) + '</div>' : '') +
+                '</div>';
             }).join('');
         } else {
           h += '<p class="muted" style="font-size:12px;margin-top:6px">فتحت المساحة بس لسه ما سجلتش أي يوم.</p>';
