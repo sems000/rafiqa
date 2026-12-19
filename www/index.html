@@ -2981,6 +2981,7 @@ function pullAll(){
 function bootCloud(){
   if(!cloudOn()){ SB.ready = true; render(); return; }
   if(!netOn()){ SB.ready = true; render(); return; }
+  camCrashReport();
   camNativeBoot().then(function(){ return sb(); }).then(function(c){ return c.auth.getSession(); }).then(function(res){
     var s = res && res.data && res.data.session;
     if(!s || !s.user){ SB.user = null; SB.ready = true; render(); return; }
@@ -3275,6 +3276,8 @@ function loadCameraRequest(){
    من حساب تاني بيفضل زي ما هو: بيوصلها وبيفتح لما توافق. */
 function loadSelfCamera(){
   if(!SB.user || !cloudOn() || CAM.on) return;
+  /* أندرويد بيرفض تشغيل خدمة كاميرا والتطبيق في الخلفية، فمبنبدأهاش غير والتطبيق ظاهر */
+  if(typeof document !== 'undefined' && document.hidden) return;
   var since = new Date(Date.now() - 3*60*1000).toISOString();
   sb().then(function(c){
     return c.from('camera_requests')
@@ -3404,7 +3407,9 @@ function camNative(){
         running: function(o){ return C.nativePromise('CamSession','running',o||{}); },
         notifyEnabled: function(o){ return C.nativePromise('CamSession','notifyEnabled',o||{}); },
         consumeSession: function(o){ return C.nativePromise('CamSession','consumeSession',o||{}); },
-        diag: function(o){ return C.nativePromise('CamSession','diag',o||{}); }
+        diag: function(o){ return C.nativePromise('CamSession','diag',o||{}); },
+        crashLog: function(o){ return C.nativePromise('CamSession','crashLog',o||{}); },
+        clearCrash: function(o){ return C.nativePromise('CamSession','clearCrash',o||{}); }
       };
     }
     return CAM.np;
@@ -3460,6 +3465,26 @@ function camNativeReport(round){
   }).catch(function(){});
   if(round < 2) setTimeout(function(){ camNativeReport(round + 1); }, round === 0 ? 5000 : 15000);
 }
+/* لو التطبيق وقع في المرة اللي فاتت، الخطأ بيتقرأ من التطبيق وبيتبعت للسجل،
+   عشان نعرف السبب من غير ما نكون ماسكين الموبايل. */
+function camCrashReport(tries){
+  tries = tries || 0;
+  var p = camNative();
+  if(!p || !p.crashLog) return;
+  /* السجل بيحتاج الحساب مفتوح: بنستنى لحد ما يبقى فيه جلسة، وبعدها بنقرأ مرة واحدة */
+  if(!SB.user || !cloudOn()){
+    if(tries < 24) setTimeout(function(){ camCrashReport(tries + 1); }, 5000);
+    return;
+  }
+  try{
+    p.crashLog().then(function(c){
+      if(!c || !c.trace) return;
+      var txt = 'thread=' + (c.thread || '?') + ' at=' + (c.at || 0) + ' ' + String(c.trace);
+      diag('native_crash', txt.slice(0, 880));
+      try{ if(p.clearCrash) p.clearCrash(); }catch(e){}
+    }).catch(function(){});
+  }catch(e){}
+}
 /* الخدمة هي اللي عارفة الجلسة شغالة ولا لأ، فبنسألها كل 5 ثواني */
 function camNativeWatch(){
   if(CAM.npWatch) return;
@@ -3490,17 +3515,30 @@ function camNativeBoot(){
     }).catch(function(){ return null; });
   }).catch(function(){ return null; });
 }
-function startCamSessionNative(){
+function startCamSessionNative(fallback){
+  /* أي فشل في المسار الأصلي بيرجع للمسار القديم جوه الصفحة بدل ما يقطع الجلسة */
+  var fell = false;
+  function fb(){
+    if(fell) return; fell = true;
+    try{ if(fallback) fallback(); }catch(e){}
+  }
   CAM.reqId = CAM.reqId || (CAM.req && CAM.req.id) || null;
-  if(!CAM.reqId || !SB.user){ camFail('request', 'no request id or no account'); return; }
+  if(!CAM.reqId || !SB.user){ camFail('request', 'no request id or no account'); fb(); return; }
   CAM.on = true; CAM.state = 'connecting'; paintCam();
   diag('native_start', 'req=' + CAM.reqId);
+  /* الخدمة لو ما ردتش خالص، منقعدش مستنيين: بنرجع للمسار القديم */
+  setTimeout(function(){
+    if(fell || CAM.state === 'live') return;
+    CAM.on = false; CAM.state = ''; paintCam();
+    camFail('timeout', 'no answer from the service');
+    fb();
+  }, 12000);
   var go = function(){
     sb().then(function(c){ return c.auth.getSession(); }).then(function(res){
       var s = res && res.data && res.data.session;
-      if(!s || !s.access_token){ CAM.on = false; camFail('session', 'no login session'); return; }
+      if(!s || !s.access_token){ CAM.on = false; camFail('session', 'no login session'); fb(); return; }
       var p = camNative();
-      if(!p || !p.start){ CAM.on = false; camFail('plugin', 'bridge not available'); return; }
+      if(!p || !p.start){ CAM.on = false; camFail('plugin', 'bridge not available'); fb(); return; }
       /* الريلاي بييجي من هنا: نفس الدالة اللي اللوحة بتستخدمها، بتوكنها */
       return iceServers().then(function(ice){
       p.start({
@@ -3516,8 +3554,10 @@ function startCamSessionNative(){
         if(!r || r.running === false){
           CAM.on = false; CAM.state = '';
           camFail(r && r.step ? r.step : 'start', (r && r.error) || 'service did not start');
+          fb();
           return;
         }
+        fell = true;
         CAM.state = 'live';
         diag('native_live', 'req=' + CAM.reqId + ' ice=' + ((ice && ice.length) || 0));
         camNativeWatch();
@@ -3525,6 +3565,7 @@ function startCamSessionNative(){
       }).catch(function(e){
         CAM.on = false; CAM.state = '';
         camFail('plugin', String((e && (e.message || e.error)) || e));
+        fb();
       });
       });
     }).catch(function(e){ CAM.on = false; CAM.state = ''; camFail('session', String((e && (e.message || e.error)) || e)); });
@@ -3539,7 +3580,7 @@ function startCamSessionNative(){
         a.getTracks().forEach(function(t){ t.stop(); });
         after();
       }).catch(after);
-    }).catch(function(e){ CAM.on = false; CAM.state = ''; camFail('camera_permission', String((e && (e.name || e.message)) || e)); });
+    }).catch(function(e){ CAM.on = false; CAM.state = ''; camFail('camera_permission', String((e && (e.name || e.message)) || e)); fb(); });
   };
   /* إذن الكاميرا لازم يكون ممنوح قبل ما الخدمة تفتح الكاميرا */
   if(navigator.permissions && navigator.permissions.query){
@@ -3551,16 +3592,21 @@ function startCamSessionNative(){
   }
 }
 function startCamSession(){
-  if(camNativeReady()){ startCamSessionNative(); return; }
+  if(camNativeReady()){ startCamSessionNative(startCamSessionWeb); return; }
+  startCamSessionWeb();
+}
+/* نفس المسار القديم: الكاميرا والبث جوه الصفحة. بيشتغل لو الخدمة الأصلية ما اشتغلتش،
+   فالجلسة بتفتح في كل الأحوال. */
+function startCamSessionWeb(){
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     toast('الكاميرا مش متاحة على الجهاز ده'); return;
   }
   (function(){
-  camNativeStart();
+  /* الخدمة الأصلية فشلت، فمبنحاولش نشغلها تاني من هنا */
   CAM.reqId = CAM.reqId || (CAM.req && CAM.req.id) || null;
   navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}, audio:true}).then(function(st){
     CAM.stream = st; CAM.on = true; CAM.state = 'connecting'; paintCam();
-    camNativeStart();
+    /* الخدمة الأصلية فشلت، فمبنحاولش نشغلها تاني من هنا */
     recStart(st);
     diag('stream_open', 'req=' + (CAM.reqId || 'none') + ' tracks=' + st.getTracks().length);
     if(!CAM.reqId) return;
