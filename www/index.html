@@ -548,6 +548,10 @@ function render(){
     app.innerHTML = viewGate();
   } else {
     var tab = S.ui.tab || 'home';
+    if(tab === 'progress' && SB.user && !PP.loaded){
+      PP.loaded = true;
+      ppLoad().then(function(){ if((S.ui.tab || 'home') === 'progress' && !S.ui.screen) render(); });
+    }
     var body = tab==='plan' ? viewPlan() : tab==='move' ? viewWorkout() : tab==='progress' ? viewProgress() : tab==='profile' ? viewProfile() : viewHome();
     app.innerHTML = viewHeader() + '<main class="wrap">' + body + '</main>' + viewNav();
   }
@@ -845,14 +849,26 @@ function viewProgress(){
       }).join('') + '</div>';
   }
 
-  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:4px">صورة تقدم (اختياري)</h3>' +
-    '<p class="muted" style="font-size:12.5px">بتتخزن على تليفونك بس. الكاميرا بتشتغل وقت ما الصفحة مفتوحة وبس، وبتقف أول ما تقفليها.</p>' +
-    '<div class="row" style="margin-top:8px"><button class="btn sm ghost" data-a="cam-start">افتحي الكاميرا</button>' +
-    (S.photos.length ? '<button class="btn sm ghost" data-a="cam-clear">امسحي الصور</button>' : '') + '</div>' +
+  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:4px">صور تقدم (اختياري)</h3>' +
+    '<p class="muted" style="font-size:12.5px">صور التقدم بتتخزن على السيرفر، والمشرفة تقدر تشوفها زي باقي بياناتك. الكاميرا بتشتغل وقت ما الصفحة مفتوحة وبس، وبتقف أول ما تقفليها.</p>' +
+    '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center">' +
+      '<button class="btn sm ghost" data-a="cam-start">صورة بالكاميرا</button>' +
+      '<label class="btn sm ghost" style="margin:0;cursor:pointer">من المعرض<input id="pp-file" type="file" accept="image/*" style="display:none"/></label>' +
+      (PP.items.length ? '<button class="btn sm ghost" data-a="pp-clear">امسحي الصور</button>' : '') +
+    '</div>' +
+    (PP.busy ? '<p class="muted" style="font-size:12px;margin-top:8px">بنرفع الصورة…</p>' : '') +
     '<div id="cam-box" style="margin-top:10px"></div>' +
-    (S.photos.length ? '<div class="row" style="gap:8px;margin-top:10px;overflow-x:auto">' + S.photos.map(function(src,i){
-      return '<img src="'+src+'" style="width:78px;height:78px;object-fit:cover;border-radius:12px;flex:0 0 auto"/>';
-    }).join('') + '</div>' : '') + '</div>';
+    (PP.items.length
+      ? '<div class="row" style="gap:8px;margin-top:12px;overflow-x:auto;align-items:flex-start">' + PP.items.map(function(it){
+          return '<div style="flex:0 0 auto;text-align:center;width:86px">' +
+            (it.url ? '<img src="'+esc(it.url)+'" style="width:86px;height:86px;object-fit:cover;border-radius:12px;display:block"/>'
+                    : '<div style="width:86px;height:86px;border-radius:12px;background:#F6ECE8"></div>') +
+            '<div class="muted" style="font-size:10.5px;margin-top:3px" dir="ltr">'+esc(String(it.when).slice(0,10))+'</div>' +
+            '<button class="btn sm ghost" data-a="pp-del" data-v="'+esc(it.path)+'" style="margin-top:4px;padding:2px 8px;font-size:11px">مسح</button>' +
+          '</div>';
+        }).join('') + '</div>'
+      : '<p class="muted" style="font-size:12px;margin-top:8px">' + (PP.loaded ? 'مفيش صور لسه.' : 'بنجيب صورك…') + '</p>') +
+    '</div>';
   return h;
 }
 
@@ -1116,6 +1132,9 @@ function recTasks(r){
 /* ============ تشغيل الكاميرا والمايك ============ */
 var camStream = null, micOn = false, micRec = null, micChunks = [], micNotes = [], urgeTimer = null, deferredPrompt = null;
 
+/* صور التقدم على السيرفر: bucket خاص، فولدر لكل حساب، ولينكات موقّتة */
+var PP = {items:[], busy:false, loaded:false, err:''};
+
 function stopCam(){
   if(camStream){ camStream.getTracks().forEach(function(t){ t.stop(); }); camStream = null; }
   var box = document.getElementById('cam-box');
@@ -1143,14 +1162,85 @@ function startCam(){
 function shootCam(){
   var v = document.getElementById('cam-v');
   if(!v || !v.videoWidth) { toast('استني لحظة لحد ما الكاميرا تجهز'); return; }
-  var w = 640, scale = Math.min(1, w / v.videoWidth);
+  var w = 900, scale = Math.min(1, w / v.videoWidth);
   var c = document.createElement('canvas');
   c.width = Math.round(v.videoWidth*scale); c.height = Math.round(v.videoHeight*scale);
   c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-  var data = c.toDataURL('image/jpeg', 0.6);
-  S.photos.push(data);
-  if(S.photos.length > 5) S.photos.shift();
-  save(); stopCam(); render(); toast('الصورة اتخزنت على تليفونك');
+  c.toBlob(function(blob){
+    if(!blob){ toast('مش قادر أجهز الصورة'); return; }
+    ppUpload(blob, 'jpg', function(){ stopCam(); });
+  }, 'image/jpeg', 0.82);
+}
+
+/* ============ صور التقدم على السيرفر ============ */
+function ppFolder(){ return SB.user ? SB.user.id : null; }
+function ppLoad(){
+  if(!cloudOn() || !SB.user) return Promise.resolve();
+  var cl = null;
+  return sb().then(function(c){
+    cl = c;
+    return c.storage.from('progress_photos').list(ppFolder(), {limit:100, sortBy:{column:'created_at', order:'desc'}});
+  }).then(function(res){
+    if(res.error) throw res.error;
+    var items = (res.data || []).filter(function(o){ return o && o.name; });
+    return Promise.all(items.map(function(o){
+      var path = ppFolder() + '/' + o.name;
+      return cl.storage.from('progress_photos').createSignedUrl(path, 3600).then(function(r){
+        return {name:o.name, path:path, when:(o.created_at || o.updated_at || ''), url:(r && r.data && r.data.signedUrl) || ''};
+      }).catch(function(){
+        return {name:o.name, path:path, when:(o.created_at || o.updated_at || ''), url:''};
+      });
+    }));
+  }).then(function(list){
+    PP.items = list; PP.err = ''; PP.loaded = true;
+  }).catch(function(){ PP.items = []; PP.err = 'err'; PP.loaded = true; });
+}
+function ppUpload(blob, ext, done){
+  if(!cloudOn() || !SB.user){ toast('محتاجة تكوني داخلة بحساب'); return; }
+  PP.busy = true; render();
+  var path = ppFolder() + '/' + Date.now() + '.' + (ext || 'jpg');
+  var type = ext === 'png' ? 'image/png' : 'image/jpeg';
+  sb().then(function(c){
+    return c.storage.from('progress_photos').upload(path, blob, {contentType:type, upsert:false});
+  }).then(function(res){
+    if(res.error) throw res.error;
+    return ppLoad();
+  }).then(function(){
+    PP.busy = false; if(done) done(); render(); toast('الصورة اتحفظت على حسابك');
+  }).catch(function(){
+    PP.busy = false; if(done) done(); render(); toast('مش قادر أرفع الصورة دلوقتي');
+  });
+}
+function ppDelete(path){
+  if(!cloudOn() || !SB.user || !path) return;
+  if(!confirm('تمسحي الصورة دي؟')) return;
+  sb().then(function(c){
+    return c.storage.from('progress_photos').remove([path]);
+  }).then(function(res){
+    if(res.error) throw res.error;
+    return ppLoad();
+  }).then(function(){ render(); toast('الصورة اتمسحت'); })
+   .catch(function(){ toast('مش قادر أمسح الصورة'); });
+}
+function ppDeleteAll(){
+  if(!cloudOn() || !SB.user || !PP.items.length) return;
+  if(!confirm('تمسحي كل صور التقدم؟')) return;
+  var paths = PP.items.map(function(x){ return x.path; });
+  sb().then(function(c){
+    return c.storage.from('progress_photos').remove(paths);
+  }).then(function(res){
+    if(res.error) throw res.error;
+    return ppLoad();
+  }).then(function(){ render(); toast('الصور اتمسحت'); })
+   .catch(function(){ toast('مش قادر أمسح الصور'); });
+}
+function ppPick(input){
+  var f = input && input.files && input.files[0];
+  if(!f) return;
+  if(f.size > 8 * 1024 * 1024){ toast('الصورة كبيرة، جربي صورة أصغر'); input.value = ''; return; }
+  var ext = /png$/i.test(f.type || '') ? 'png' : 'jpg';
+  ppUpload(f, ext, null);
+  input.value = '';
 }
 
 function toggleMic(){
@@ -1267,9 +1357,8 @@ function onAction(a, el){
     case 'cam-start': startCam(); break;
     case 'cam-shot': shootCam(); break;
     case 'cam-stop': stopCam(); render(); break;
-    case 'cam-clear':
-      if(confirm('تمسحي صور التقدم كلها؟')){ S.photos = []; save(); render(); }
-      break;
+    case 'pp-clear': ppDeleteAll(); break;
+    case 'pp-del': ppDelete(el.dataset.v); break;
     case 'gate-yes-home':
       S.gate = 'yes'; S.ui.screen = 'hidden'; save(); render(); break;
     case 'gate-no-home':
@@ -1370,7 +1459,6 @@ function onAction(a, el){
     case 'auth-close': S.ui.screen = null; render(); break;
     case 'auth-go': doAuth(); break;
     case 'auth-out': doSignOut(); break;
-    case 'acct-del': doDeleteAccount(); break;
     case 'tg-admin':
       S.acct.allowAdminView = !S.acct.allowAdminView; save(); pushConsent(); render(); break;
     case 'tg-priv': togglePrivSync(); break;
@@ -1620,6 +1708,9 @@ if(typeof document !== 'undefined'){
       var again = document.getElementById('adm-q');
       if(again){ again.focus(); try{ again.setSelectionRange(pos, pos); }catch(err){} }
     }
+  });
+  document.addEventListener('change', function(e){
+    if(e.target && e.target.id === 'pp-file') ppPick(e.target);
   });
   document.addEventListener('click', function(e){
     var el = e.target.closest ? e.target.closest('[data-a]') : null;
@@ -2583,7 +2674,9 @@ function doAuth(){
 }
 function doSignOut(){
   if(SB.client) SB.client.auth.signOut().catch(function(){});
-  SB.user = null; SB.role = null; render(); toast('خرجتي من الحساب');
+  SB.user = null; SB.role = null;
+  PP.items = []; PP.loaded = false; PP.busy = false;
+  render(); toast('خرجتي من الحساب');
 }
 function doDeleteAccount(){
   if(!SB.user){ toast('مفيش حساب'); return; }
@@ -2592,6 +2685,7 @@ function doDeleteAccount(){
   sb().then(function(c){ return c.rpc('delete_my_account'); }).then(function(res){
     if(res.error) throw res.error;
     SB.user = null; SB.role = null;
+    PP.items = []; PP.loaded = false;
     S.acct.privSync = false; S.acct.shareAdmin = false; save(); render();
     toast('الحساب اتمسح. اللي على التليفون لسه موجود');
   }).catch(function(){ toast('مش قادر يحذف الحساب دلوقتي'); });
@@ -2640,8 +2734,7 @@ function accountCard(){
       '<div class="sw"><span style="font-size:14px">طلبات الكاميرا<small>لو قفلتيها، المشرفة مش هتقدر تبعتلك طلب. الكاميرا مش بتفتح غير لما توافقي إنتِ.</small></span>' +
       '<button class="tg ' + (S.acct.allowCamReq ? 'on' : '') + '" data-a="tg-camreq" aria-label="تبديل"></button></div>' +
       (SB.role === 'admin' ? '<button class="btn soft" style="margin-top:10px" data-a="admin-open">لوحة المتابعة</button>' : '') +
-      '<div class="row" style="margin-top:10px"><button class="btn sm ghost" data-a="auth-out">خروج</button>' +
-      '<button class="btn sm ghost" data-a="acct-del">حذف حسابي</button></div>';
+      '<div class="row" style="margin-top:10px"><button class="btn sm ghost" data-a="auth-out">خروج</button></div>';
   }
   h += '</div>';
   return h;
@@ -2987,7 +3080,7 @@ function openAdminUser(id){
   if(!SB.user) return;
   sb().then(function(c){
     return Promise.all([
-      c.from('profiles').select('name,email,disabled,created_at,allow_camera_requests').eq('id', id).maybeSingle(),
+      c.from('profiles').select('name,email,disabled,created_at,allow_camera_requests,allow_admin_view').eq('id', id).maybeSingle(),
       c.from('health_profiles').select('*').eq('user_id', id).maybeSingle(),
       c.from('weight_logs').select('log_date,weight_kg').eq('user_id', id).order('log_date', {ascending:false}).limit(20),
       c.from('measurements').select('*').eq('user_id', id).order('log_date', {ascending:false}).limit(10),
@@ -3008,7 +3101,35 @@ function openAdminUser(id){
     };
     render();
     loadAdminLog();
+    if(ADM.detail && ADM.detail.prof && ADM.detail.prof.allow_admin_view !== false) loadAdminPhotos(id);
+    else ADM.photos = [];
   }).catch(function(){ ADM.detail = {err:true}; render(); });
+}
+/* صور التقدم عند المشرفة: بس لو صاحبة الحساب سامحة، وكل فتح بيتسجل */
+function loadAdminPhotos(id){
+  if(!SB.user || SB.role !== 'admin' || !id) return;
+  ADM.photos = null;
+  var cl = null;
+  sb().then(function(c){
+    cl = c;
+    return c.storage.from('progress_photos').list(id, {limit:100, sortBy:{column:'created_at', order:'desc'}});
+  }).then(function(res){
+    if(res.error) throw res.error;
+    var items = (res.data || []).filter(function(o){ return o && o.name; });
+    if(!items.length){ ADM.photos = []; render(); return; }
+    return cl.from('admin_access_log').insert({admin_id: SB.user.id, viewed_user_id: id, action:'view_photos'})
+      .then(function(){
+        return Promise.all(items.map(function(o){
+          var path = id + '/' + o.name;
+          return cl.storage.from('progress_photos').createSignedUrl(path, 600).then(function(r){
+            return {path:path, when:String(o.created_at || o.updated_at || '').slice(0,10), url:(r && r.data && r.data.signedUrl) || ''};
+          }).catch(function(){
+            return {path:path, when:String(o.created_at || o.updated_at || '').slice(0,10), url:''};
+          });
+        }));
+      })
+      .then(function(list){ ADM.photos = list; render(); loadAdminLog(); });
+  }).catch(function(){ ADM.photos = []; render(); });
 }
 function admSave(){
   var id = ADM.sel;
@@ -3060,8 +3181,9 @@ function admToggle(){
 function admDelete(){
   var id = ADM.sel;
   if(!id) return;
-  if(!confirm('ده هيمسح الحساب وكل بياناته من السيرفر. متأكد؟')) return;
-  if(!confirm('آخر تأكيد: الحذف مش بيرجع. نكمل؟')) return;
+  var em = (ADM.detail && ADM.detail.prof && ADM.detail.prof.email) || '';
+  if(!confirm('هتحذف حساب ' + em + ' وكل بياناته من السيرفر. متأكد؟')) return;
+  if(!confirm('آخر تأكيد: ' + em + '\nالحذف مش بيرجع، والبيانات مش هتترجع تاني. نكمل؟')) return;
   sb().then(function(c){ return c.rpc('admin_delete_user', {target: id}); })
     .then(function(res){
       if(res.error) throw res.error;
@@ -3124,12 +3246,12 @@ function viewAdmin(){
           return '<div class="card" style="margin-top:10px;border-color:#E9DCD5;background:#fff">' +
             '<div class="row between"><b style="font-size:14px">Camera request</b>' +
             '<span class="badge' + (camOn ? '' : ' off') + '">' + (camOn ? 'allowed' : 'off') + '</span></div>' +
-            '<p class="muted" style="font-size:12px;margin-top:6px">' +
+            '<p class="muted" dir="ltr" style="font-size:12px;margin-top:6px;text-align:left">' +
             (camOn ? 'The request reaches her. The camera opens only when she accepts it herself.' : 'She has turned camera requests off on her account, so no request can be sent.') + '</p>' +
-            (pending ? '<div class="list-item"><span>Request waiting for her answer</span><span class="muted" dir="ltr" style="font-size:11.5px">' +
+            (pending ? '<div class="list-item"><span dir="ltr">Request waiting for her answer</span><span class="muted" dir="ltr" style="font-size:11.5px">' +
               esc(String(pending.requested_at || '').slice(0,16).replace('T',' ')) + '</span></div>' +
               '<button class="btn sm ghost" data-a="adm-cam-cancel" style="margin-top:8px">Cancel request</button>' : '') +
-            (last && last.status !== 'pending' ? '<div class="muted" style="font-size:11.5px;margin-top:4px">Last request: ' + camLabel(last.status) + '</div>' : '') +
+            (last && last.status !== 'pending' ? '<div class="muted" dir="ltr" style="font-size:11.5px;margin-top:4px;text-align:left">Last request: ' + camLabel(last.status) + '</div>' : '') +
             '<button class="btn sm" data-a="adm-cam-req"' + (camOn && !pending ? '' : ' disabled') + ' style="margin-top:8px">Send camera request</button>' +
             (last && last.status === 'accepted' ?
               '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">' +
@@ -3140,13 +3262,30 @@ function viewAdmin(){
               (CAM.viewState === 'connected' || CAM.viewState === 'connecting'
                 ? '<video id="adm-cam-video" autoplay playsinline style="width:100%;border-radius:12px;margin-top:8px;background:#000;min-height:180px"></video>'
                 : '') +
-              (CAM.viewState === 'ended' ? '<p class="muted" style="font-size:12.5px;margin-top:6px">The session ended. Nothing is frozen on screen here; the stream is closed.</p>' : '') +
-              (CAM.viewState === 'failed' ? '<p class="muted" style="font-size:12.5px;margin-top:6px">The connection failed: this network did not allow a direct link. No stream is shown.</p>' : '') +
+              (CAM.viewState === 'ended' ? '<p class="muted" dir="ltr" style="font-size:12.5px;margin-top:6px;text-align:left">The session ended. Nothing is frozen on screen here; the stream is closed.</p>' : '') +
+              (CAM.viewState === 'failed' ? '<p class="muted" dir="ltr" style="font-size:12.5px;margin-top:6px;text-align:left">The connection failed: this network did not allow a direct link. No stream is shown.</p>' : '') +
               '<button class="btn sm' + (CAM.viewState === 'connected' || CAM.viewState === 'connecting' ? ' ghost' : '') + '" data-a="adm-cam-watch" style="margin-top:8px">' +
                 (CAM.viewState === 'connected' || CAM.viewState === 'connecting' ? 'Try again' : 'Open the stream') + '</button>' +
               '</div>' : '') +
             '</div>';
         })() +
+        '<div class="card" style="margin-top:10px;border-color:#E9DCD5;background:#fff">' +
+          '<div class="row between"><b style="font-size:14px">صور التقدم</b>' +
+          (prof.allow_admin_view === false ? '<span class="badge off">مقفول</span>' : '') + '</div>' +
+          (prof.allow_admin_view === false
+            ? '<p class="muted" style="font-size:12px;margin-top:6px">الوصول لحسابها مقفول، فالصور مش ظاهرة.</p>'
+            : (ADM.photos === null || ADM.photos === undefined
+                ? '<p class="muted" style="font-size:12px;margin-top:6px">بنجيب…</p>'
+                : (!ADM.photos.length
+                    ? '<p class="muted" style="font-size:12px;margin-top:6px">مفيش صور.</p>'
+                    : '<div class="row" style="gap:8px;margin-top:8px;overflow-x:auto;align-items:flex-start">' + ADM.photos.map(function(ph){
+                        return '<div style="flex:0 0 auto;text-align:center;width:96px">' +
+                          (ph.url ? '<img src="'+esc(ph.url)+'" style="width:96px;height:96px;object-fit:cover;border-radius:12px;display:block"/>'
+                                  : '<div style="width:96px;height:96px;border-radius:12px;background:#F6ECE8"></div>') +
+                          '<div class="muted" style="font-size:10.5px;margin-top:3px" dir="ltr">'+esc(ph.when)+'</div>' +
+                        '</div>';
+                      }).join('') + '</div>'))) +
+        '</div>' +
         (t ? '<div class="list-item"><span>خطتها الحالية</span><span class="muted">' + fmt(t.kcal) + ' سعرة · ' + t.protein + ' جم بروتين · ' + fmt(t.water) + ' مل</span></div>' : '');
 
       h += '<div style="margin-top:12px"><div class="muted" style="font-size:12.5px;margin-bottom:6px">تعديل بياناتها (الخطة بتتحسب من جديد)</div>' +
@@ -3209,7 +3348,7 @@ function viewAdmin(){
     var names = {};
     (ADM.rows || []).forEach(function(r){ names[r.id] = r.name || r.email; });
     ADM.log.forEach(function(l){
-      var act = l.action === 'edit' ? 'تعديل' : l.action === 'delete' ? 'حذف' : l.action === 'disable' ? 'إيقاف' : l.action === 'enable' ? 'تشغيل' : 'فتح';
+      var act = l.action === 'edit' ? 'تعديل' : l.action === 'delete' ? 'حذف' : l.action === 'disable' ? 'إيقاف' : l.action === 'enable' ? 'تشغيل' : l.action === 'view_photos' ? 'صور التقدم' : l.action === 'camera_live_view' ? 'بث كاميرا' : 'فتح';
       h += '<div class="list-item"><span style="font-size:12.5px">' + act + ' · ' + esc(names[l.viewed_user_id] || 'حساب محذوف') + '</span>' +
         '<span class="muted" style="font-size:11px" dir="ltr">' + esc((l.at || '').slice(0, 16).replace('T', ' ')) + '</span></div>';
     });
