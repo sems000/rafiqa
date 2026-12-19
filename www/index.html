@@ -196,13 +196,13 @@ var PRIVACY_TEXT = "PRIVACY NOTICE AND CONSENT\n\nWelcome to Rafiqa. Please read
 function noticeOk(){
   return !!(S.acct && S.acct.agreed && (S.acct.noticeV || 0) >= NOTICE_V);
 }
-var NOTICE_SUMMARY_AR = 'قبل أي حاجة: صور التقدم بتتخزن على السيرفر، والمشرفة تقدر تشوفها زي باقي بياناتك.\nوالكاميرا مش بتفتح غير لما توافقي على طلب.';
+var NOTICE_SUMMARY = 'Before anything else: progress photos are stored on our servers, and the supervisor can see them like the rest of your data.\nThe camera does not open unless you approve a request.';
 function privacyHtml(withPerms){
   var lines = String(PRIVACY_TEXT || '').split('\n');
   var h = '<div class="legal" dir="ltr" style="text-align:left;white-space:normal">';
   /* الخلاصة اللي بتتقرا فعلاً: سطرين بالعربي في أول الإشعار نفسه. */
-  h += NOTICE_SUMMARY_AR.split('\n').map(function(x){
-    return '<p dir="rtl" style="text-align:right;margin:0 0 6px;font-size:13px;line-height:1.9;font-weight:600">' + esc(x) + '</p>';
+  h += NOTICE_SUMMARY.split('\n').map(function(x){
+    return '<p dir="ltr" style="text-align:left;margin:0 0 6px;font-size:13px;line-height:1.9;font-weight:600">' + esc(x) + '</p>';
   }).join('');
   var head = true;
   lines.forEach(function(ln){
