@@ -24,6 +24,14 @@
 
         </activity>
 
+        <!-- جلسة الكاميرا اللي بتفضل شغالة بعد ما تقفل التطبيق.
+             stopWithTask=false: سحب التطبيق من قائمة التطبيقات مش بيوقفها. -->
+        <service
+            android:name=".CamSessionService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="camera|microphone" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -50,6 +58,12 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- جلسة الكاميرا في الخلفية -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- تنبيهات التذكير (أندرويد 13 وما بعده) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

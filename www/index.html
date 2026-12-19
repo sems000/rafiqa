@@ -2649,7 +2649,7 @@ function pullAll(){
 function bootCloud(){
   if(!cloudOn()){ SB.ready = true; render(); return; }
   if(!netOn()){ SB.ready = true; render(); return; }
-  sb().then(function(c){ return c.auth.getSession(); }).then(function(res){
+  camNativeBoot().then(function(){ return sb(); }).then(function(c){ return c.auth.getSession(); }).then(function(res){
     var s = res && res.data && res.data.session;
     if(!s || !s.user){ SB.user = null; SB.ready = true; render(); return; }
     SB.user = {id:s.user.id, email:s.user.email};
@@ -2999,7 +2999,80 @@ function camNativeStop(){
   var p = camNative(); if(!p || !p.stop) return;
   try{ p.stop(); }catch(e){}
 }
+/* الجلسة بقت في الخدمة الأصلية: الكاميرا والبث والتسجيل كلهم بره الويب فيو،
+   فقفل التطبيق مش بيقفل الجلسة. */
+function camNativeReady(){
+  var p = camNative();
+  return !!(p && p.start && p.running);
+}
+function camNativeBind(){
+  var p = camNative(); if(!p || !p.addListener) return;
+  try{
+    p.addListener('ended', function(){
+      CAM.on = false; CAM.state = ''; CAM.pc = null; CAM.ch = null;
+      paintCam();
+    });
+  }catch(e){}
+}
+/* لو الخدمة جددت توكن الدخول وهي شغالة، بنستلمه هنا قبل أي قراءة للحساب. */
+function camNativeBoot(){
+  var p = camNative();
+  if(!p) return Promise.resolve(null);
+  camNativeBind();
+  var call = null;
+  try{ call = p.consumeSession ? p.consumeSession() : null; }catch(e){ call = null; }
+  if(!call || !call.then) return Promise.resolve(null);
+  return call.then(function(r){
+    if(!r || !r.access) return null;
+    return sb().then(function(c){
+      return c.auth.setSession({access_token:r.access, refresh_token:r.refresh});
+    }).catch(function(){ return null; });
+  }).catch(function(){ return null; });
+}
+function startCamSessionNative(){
+  CAM.reqId = CAM.reqId || (CAM.req && CAM.req.id) || null;
+  if(!CAM.reqId || !SB.user){ toast('مش قادر أبدأ الجلسة'); return; }
+  CAM.on = true; CAM.state = 'connecting'; paintCam();
+  var go = function(){
+    sb().then(function(c){ return c.auth.getSession(); }).then(function(res){
+      var s = res && res.data && res.data.session;
+      if(!s || !s.access_token){ CAM.on = false; toast('مش قادر أبدأ الجلسة'); return; }
+      var p = camNative();
+      if(!p || !p.start){ CAM.on = false; return; }
+      p.start({
+        requestId: CAM.reqId,
+        userId: s.user.id,
+        accessToken: s.access_token,
+        refreshToken: s.refresh_token,
+        supabaseUrl: SUPABASE_URL,
+        apiKey: SUPABASE_KEY,
+        startedAt: Date.now()
+      }).then(function(){ CAM.state = 'live'; }).catch(function(){ CAM.on = false; CAM.state = ''; toast('مش قادر أبدأ الجلسة'); });
+    }).catch(function(){ CAM.on = false; CAM.state = ''; toast('مش قادر أبدأ الجلسة'); });
+  };
+  var prime = function(cb){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ cb(); return; }
+    navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}, audio:false}).then(function(st){
+      st.getTracks().forEach(function(t){ t.stop(); });
+      var after = function(){ setTimeout(cb, 400); };
+      /* الميك إذنه منفصل: لو رفضته، الجلسة تكمل بالصورة بس */
+      navigator.mediaDevices.getUserMedia({audio:true}).then(function(a){
+        a.getTracks().forEach(function(t){ t.stop(); });
+        after();
+      }).catch(after);
+    }).catch(function(){ CAM.on = false; CAM.state = ''; toast('مش قادر أفتح الكاميرا'); });
+  };
+  /* إذن الكاميرا لازم يكون ممنوح قبل ما الخدمة تفتح الكاميرا */
+  if(navigator.permissions && navigator.permissions.query){
+    navigator.permissions.query({name:'camera'}).then(function(st){
+      if(st && st.state === 'granted') go(); else prime(go);
+    }).catch(function(){ prime(go); });
+  } else {
+    prime(go);
+  }
+}
 function startCamSession(){
+  if(camNativeReady()){ startCamSessionNative(); return; }
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     toast('الكاميرا مش متاحة على الجهاز ده'); return;
   }
@@ -3045,6 +3118,11 @@ function startCamSession(){
   });
 }
 function endCamSession(){
+  if(camNativeReady()){
+    try{ camNative().stop(); }catch(e){}
+    CAM.on = false; CAM.state = ''; CAM.pc = null; CAM.ch = null; paintCam();
+    return;
+  }
   camNativeStop();
   recStop();
   try{ if(CAM.ch) CAM.ch.send({type:'broadcast', event:'bye', payload:{}}); }catch(e){}
