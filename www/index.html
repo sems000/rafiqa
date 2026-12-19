@@ -496,9 +496,8 @@ function render(){
   var app = document.getElementById('app');
   if(S.ui.screen === 'privacy'){
     app.innerHTML = viewPrivacy();
-  } else if(S.ui.screen === 'parse' && !S.profile){
-    app.innerHTML = viewPrivacy();
-  } else if(S.ui.screen === 'parse' && !S.profile){
+  } else if(S.ui.screen === 'parse'){
+    /* نتيجة المساعد بتتعرض قبل ما يكون فيه بروفايل، فمينفعش الشرط يعتمد عليه. */
     app.innerHTML = viewParse();
   } else if(!S.profile){
     app.innerHTML = viewOnboard();
@@ -515,8 +514,6 @@ function render(){
     app.innerHTML = viewAdmin();
   } else if(S.ui.screen === 'ex'){
     app.innerHTML = viewExercise();
-  } else if(S.ui.screen === 'parse'){
-    app.innerHTML = viewParse();
   } else if(S.ui.screen === 'safety'){
     app.innerHTML = viewSafety();
   } else if(S.ui.screen === 'gate'){
