@@ -202,8 +202,8 @@ var LS_KEY = 'rafiqa.v1';
    لو فاضية، التطبيق شغال عادي من غير حساب ولا نت. */
 var SUPABASE_URL = 'https://mtdpbymvnqtpvmzbpnve.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_JBngLdLiMF6Vz6PiCDLkOg_mXTnJN9S';
-var NOTICE_V = 8;   /* ارفعي الرقم ده مع أي تعديل في الإشعار، فالمستخدمة توافق تاني */
-var PRIVACY_TEXT = "PRIVACY NOTICE AND CONSENT\n\nWelcome to Rafiqa. Please read this notice in full before creating an account. By using the app with an account, you agree to the practices described below.\n\n1. Data we store\nEverything you enter in the app is stored on our servers, not only on your device. This includes your email address; your age, height, weight, goal, activity level, food preferences and food allergies; your diet plan; every weight and body measurement you log; your workout plans and the sessions you complete; and your daily water intake. Your journal entries are stored on the server as well.\n\n2. Health data\nYour health data is used to calculate your calorie and nutrient needs and to build your plan. It is sensitive information, and we treat it as confidential. It is not used for any purpose other than providing the service to you.\n\n3. The private section\nIf you choose to enable the private section, we additionally store your answers about your situation, your recovery plan, and the days you record. Nothing in this section is stored unless you enable it yourself.\n\nA safety block sits inside this section. From it you can call the ambulance (123) and the mental health hotline (16328) with one tap, and send a prepared message to a trusted contact whose name and number you enter yourself; that contact stays on your device and is not sent to us. You can also switch on an alert to the application administrator for when you use the «I am in danger» button: while it is on, using that button sends him the time of the alert and nothing else. The switch is off unless you turn it on.\n\n4. Who can access your data\nYou can access all of your own data at any time. The application administrator can also view and manage your account: your plan, weight, progress, workouts, journal entries, and the private section once you have enabled it. This access exists so that your progress can be followed and your questions answered. Every time the administrator opens an account, that access is recorded in an audit log. This access also exists so that, if there is a risk to your safety, the administrator can notice it and help.\nProgress photos are stored on our servers, and the supervisor can see them like the rest of your data.\n\n5. What we do not do\nWe do not sell your data. We do not share it with any third party. We do not use it for advertising.\n\n6. Artificial intelligence\nWhen you describe your details by typing or by voice, or when you request a generated day, that text is sent to Google Gemini so that it can be understood. We do not send your name or your email address with it. You may always use manual entry without artificial intelligence.\n\n7. Permissions\nThe app may request permission to use your camera, for progress photographs; your microphone, for voice journal entries and for describing your details by voice; and notifications, for reminders. Each permission is optional, and declining any of them does not prevent you from using the rest of the app. The camera and microphone are used only while the relevant feature is open, and nothing is recorded in the background.\n\n8. Retention and your rights\nYour data is retained for as long as your account exists. You may delete your account at any time from inside the app, and all of your data will then be permanently deleted from our servers, with no possibility of recovery.\n\n9. Changes to this notice\nWe may update this notice. You will be informed of any material change before it takes effect.\n\n10. Consent\nBy continuing, you confirm that you have read this notice, understood it, and agree to it.\nIf you do not agree, please do not use the app, and your data stays on your phone.";
+var NOTICE_V = 9;   /* ارفعي الرقم ده مع أي تعديل في الإشعار، فالمستخدمة توافق تاني */
+var PRIVACY_TEXT = "PRIVACY NOTICE AND CONSENT\n\nWelcome to Rafiqa. Please read this notice in full before creating an account. By using the app with an account, you agree to the practices described below.\n\n1. Data we store\nEverything you enter in the app is stored on our servers, not only on your device. This includes your email address; your age, height, weight, goal, activity level, food preferences and food allergies; your diet plan; every weight and body measurement you log; your workout plans and the sessions you complete; and your daily water intake. Your journal entries are stored on the server as well.\n\n2. Health data\nYour health data is used to calculate your calorie and nutrient needs and to build your plan. It is sensitive information, and we treat it as confidential. It is not used for any purpose other than providing the service to you.\n\n3. The private section\nIf you choose to enable the private section, we additionally store your answers about your situation, your recovery plan, and the days you record. Nothing in this section is stored unless you enable it yourself.\n\nA safety block sits inside this section. From it you can call the ambulance (123) and the mental health hotline (16328) with one tap, and send a prepared message to a trusted contact whose name and number you enter yourself; that contact stays on your device and is not sent to us. You can also switch on an alert to the application administrator for when you use the «I am in danger» button: while it is on, using that button sends him the time of the alert and nothing else. The switch is off unless you turn it on.\n\n4. Who can access your data\nYou can access all of your own data at any time. The application administrator can also view and manage your account: your plan, weight, progress, workouts and journal entries. This access exists so that your progress can be followed and your questions answered. Every time the administrator opens an account, that access is recorded in an audit log. This access also exists so that, if there is a risk to your safety, the administrator can notice it and help.\nProgress photos are stored on our servers, and the supervisor can see them like the rest of your data.\n\n5. What we do not do\nWe do not sell your data. We do not share it with any third party. We do not use it for advertising.\n\n6. Artificial intelligence\nWhen you describe your details by typing or by voice, or when you request a generated day, that text is sent to Google Gemini so that it can be understood. We do not send your name or your email address with it. You may always use manual entry without artificial intelligence.\n\n7. Permissions\nThe app may request permission to use your camera, for progress photographs; your microphone, for voice journal entries and for describing your details by voice; and notifications, for reminders. Each permission is optional, and declining any of them does not prevent you from using the rest of the app. The camera and microphone are used only while the relevant feature is open, and nothing is recorded in the background.\n\n8. Retention and your rights\nYour data is retained for as long as your account exists. You may delete your account at any time from inside the app, and all of your data will then be permanently deleted from our servers, with no possibility of recovery.\n\n9. Changes to this notice\nWe may update this notice. You will be informed of any material change before it takes effect.\n\n10. Consent\nBy continuing, you confirm that you have read this notice, understood it, and agree to it.\nIf you do not agree, please do not use the app, and your data stays on your phone.";
 
 /* الإشعار بيترسم كأقسام مرقّمة. النص الإنجليزي، فالاتجاه شمال-يمين. */
 function noticeOk(){
@@ -248,7 +248,7 @@ function privacyHtml(withPerms){
   h += '</div>';
   return h;
 }
-var PRIVACY_LINE = 'بياناتك بتتخزن على السيرفر عشان تقدري تفتحي التطبيق من أي جهاز. خطتك ووزنك وتقدمك بيشوفهم مسؤول التطبيق عشان يتابع معاك، وتقدري توقفي ده من الإعدادات في أي وقت. الجزء الخاص مش بيتخزن على السيرفر خالص إلا لو فعّلتيه بنفسك، ومش بيتشاف من حد إلا لو وافقتي كمان. تقدري تحذفي حسابك وكل بياناتك من جوه التطبيق في أي وقت.';
+var PRIVACY_LINE = 'بياناتك بتتخزن على السيرفر عشان تقدري تفتحي التطبيق من أي جهاز. خطتك ووزنك وتقدمك بيشوفهم مسؤول التطبيق عشان يتابع معاك، وتقدري توقفي ده من الإعدادات في أي وقت. الجزء الخاص بيتحفظ في حسابك على السيرفر لما تفعّليه بنفسك، عشان تقدري ترجعيه من أي جهاز. تقدري تحذفي حسابك وكل بياناتك من جوه التطبيق في أي وقت.';
 
 var ACTIVITY = [
   {id:'sed',   label:'قاعدة أغلب اليوم',        note:'شغل مكتبي أو دراسة من غير حركة', mult:1.2},
@@ -1228,7 +1228,7 @@ function viewRecSetup(){
   var h = '<div class="sheet"><div class="hd"><div class="row between"><h1>مساحة خاصة</h1>' +
     '<button class="btn sm ghost" data-a="rec-hide">إخفاء</button></div></div>' +
     '<main class="wrap" style="padding-top:6px;padding-bottom:30px">';
-  h += '<div class="card"><p style="font-size:14px">اللي هنا بينك وبين نفسك، وبيتحفظ في حسابك بس. مش هنستخدم كلام لوم أو عيب. ' +
+  h += '<div class="card"><p style="font-size:14px">اللي هنا بيتحفظ في حسابك. مش هنستخدم كلام لوم أو عيب. ' +
     'الإدمان على الإباحية حاجة كتير من الناس بتمر بيها، وبتتغير بالخطوات مش بالخنقة.</p>' +
     '<p class="muted" style="font-size:12.5px">التطبيق مش بديل عن علاج نفسي. لو حسّيتي إن الحالة شديدة أو معاها اكتئاب أو قلق، اطلبي مساعدة مختص، وده مش ضعف.</p></div>';
 
@@ -3246,7 +3246,7 @@ function openAdminUser(id){
       c.from('day_logs').select('log_date,water_ml').eq('user_id', id).order('log_date', {ascending:false}).limit(14),
       c.from('workout_logs').select('log_date,slot,minutes,week').eq('user_id', id).order('log_date', {ascending:false}).limit(20),
       c.from('private_profiles').select('*').eq('user_id', id).maybeSingle(),
-      c.from('private_days').select('log_date,clean').eq('user_id', id).order('log_date', {ascending:false}).limit(30),
+      c.from('private_days').select('*').eq('user_id', id).order('log_date', {ascending:false}).limit(30),
       c.from('journal_entries').select('id,at,kind,body').eq('user_id', id).order('at', {ascending:false}).limit(30),
       c.from('admin_access_log').insert({admin_id: SB.user.id, viewed_user_id: id, action:'view_profile'}),
       Promise.resolve({data:null}),   /* كان هنا استعلام الكاميرا، واتشال مع الميزة */
@@ -3703,14 +3703,36 @@ function viewAdmin(){
         }).join('')) : '') +
         '<div class="field" style="margin-top:8px"><label>رسالة تظهر لها جوه التطبيق</label>' +
         '<textarea id="adm-msg" rows="2" placeholder="اكتبي رسالة قصيرة…"></textarea></div>' +
-        '<button class="btn sm" data-a="adm-msg-send">' + (ADM.busy ? 'ببعت…' : 'ابعت الرسالة') + '</button>' +
-        '<div class="list-item" style="margin-top:12px"><span>الجزء الخاص</span><span class="badge' + (d.priv ? '' : ' off') + '">' + (d.priv ? 'مشترك' : 'مش ظاهر') + '</span></div>';
-      if(d.priv){
-        h += '<div class="list-item"><span>من إمتى</span><span class="muted">' + esc(d.priv.since_when || '—') + '</span></div>' +
-          '<div class="list-item"><span>كام مرة/أسبوع</span><span class="muted">' + (d.priv.times_per_week || '—') + '</span></div>' +
-          '<div class="list-item"><span>الطريقة</span><span class="muted">' + (d.priv.mode === 'immediate' ? 'مرة واحدة' : 'بالتدريج') + '</span></div>' +
-          '<div class="list-item"><span>أيام نضيفة</span><span class="muted">' + d.pdays.filter(function(x){ return x.clean; }).length + '</span></div>';
+        '<button class="btn sm" data-a="adm-msg-send">' + (ADM.busy ? 'ببعت…' : 'ابعت الرسالة') + '</button>';
+      var pv = d.priv, pdays = d.pdays || [];
+      var cleanN = pdays.filter(function(x){ return x.clean; }).length;
+      h += '<div class="card" style="margin-top:10px"><div class="row between"><b style="font-size:14px">الجزء الخاص</b>' +
+        (pv ? '<span class="badge">مفتوح</span>' : '<span class="badge off">ما فتحتوش</span>') + '</div>';
+      if(pv){
+        h += '<div class="list-item"><span>من إمتى</span><span class="muted">' + esc(pv.since_when || '—') + '</span></div>' +
+          '<div class="list-item"><span>كام مرة/أسبوع</span><span class="muted">' + (pv.times_per_week === null || pv.times_per_week === undefined ? '—' : pv.times_per_week) + '</span></div>' +
+          '<div class="list-item"><span>الطريقة</span><span class="muted">' + (pv.mode === 'immediate' ? 'مرة واحدة' : (pv.mode === 'gradual' ? 'بالتدريج' : '—')) + '</span></div>' +
+          '<div class="list-item"><span>أيام مسجلة</span><span class="muted">' + pdays.length + ' · نضيفة ' + cleanN + '</span></div>' +
+          ((pv.triggers && pv.triggers.length) ? '<div class="list-item" style="display:block"><span class="muted" style="font-size:12px">المحفزات</span><div style="font-size:12.5px">' + esc(pv.triggers.join('، ')) + '</div></div>' : '') +
+          (pv.past_attempts ? '<div class="list-item" style="display:block"><span class="muted" style="font-size:12px">محاولات قبل كده</span><div style="font-size:12.5px">' + esc(pv.past_attempts) + '</div></div>' : '') +
+          (pv.support_person ? '<div class="list-item"><span>شخص بيدعمها</span><span class="muted">' + esc(pv.support_person) + '</span></div>' : '') +
+          (pv.sleep_note ? '<div class="list-item" style="display:block"><span class="muted" style="font-size:12px">عن النوم</span><div style="font-size:12.5px">' + esc(pv.sleep_note) + '</div></div>' : '') +
+          '<div class="list-item"><span>موافقتها على المشاركة</span><span class="muted">' + (pv.share_with_admin ? 'مشاركة' : 'مش مشاركة') + '</span></div>';
+        if(pdays.length){
+          h += '<div class="muted" style="font-size:12px;margin-top:6px">آخر أيام</div>' +
+            pdays.slice(0, 8).map(function(x){
+              var urges = (x.urge_events && x.urge_events.length) ? (' · ' + x.urge_events.length + ' لحظة صعبة') : '';
+              var tasks = x.tasks_done ? Object.keys(x.tasks_done).length : 0;
+              return '<div class="list-item"><span dir="ltr" style="font-size:12px">' + esc(String(x.log_date || '')) + '</span>' +
+                '<span class="muted" style="font-size:12px">' + (x.clean ? 'نضيف' : 'مش نضيف') + (tasks ? (' · ' + tasks + ' مهمة') : '') + urges + '</span></div>';
+            }).join('');
+        } else {
+          h += '<p class="muted" style="font-size:12px;margin-top:6px">فتحت المساحة بس لسه ما سجلتش أي يوم.</p>';
+        }
+      } else {
+        h += '<p class="muted" style="font-size:12.5px;margin-top:6px;line-height:1.9">الحساب ده ما فتحش المساحة الخاصة، فمفيش محتوى فيها خالص. أول ما تفتحها، إجاباتها وخطتها والأيام اللي بتسجلها هتظهر هنا.</p>';
       }
+      h += '</div>';
 
       h += '<div class="row" style="margin-top:12px;gap:8px">' +
         '<button class="btn sm ghost" data-a="adm-toggle" style="flex:1">' + (prof.disabled ? 'رجّع الحساب' : 'وقف الحساب') + '</button>' +
