@@ -730,10 +730,12 @@ function viewHome(){
   var diff = +(w - startW).toFixed(1);
   var name = p.name ? ' يا ' + esc(p.name) : '';
   if(SB.user && !CAM.asked){ CAM.asked = true; setTimeout(loadCameraRequest, 0); }
-  var camCard = (SB.user && CAM.req) ? '<div class="card" style="border-color:#E8B4B0;background:#FDF3F2">' +
-    '<b style="font-size:14px;color:#8E1F19">المشرفة طلبت تشوفك</b>' +
-    '<p class="muted" style="font-size:12.5px;margin:6px 0 10px">لو وافقتِ، الكاميرا تفتح دلوقتي، والجلسة تفضل مفتوحة لحد ما تقفليها إنتِ. لو رفضتِ، مفيش حاجة هتتفتح.</p>' +
-    '<div class="row"><button class="btn sm" data-a="cam-accept">موافقة</button><button class="btn sm ghost" data-a="cam-decline">رفض</button></div></div>' : '';
+  /* كارت طلب الكاميرا عندها: ألماني، هو ده اللي بتقراه */
+  var camCard = (SB.user && CAM.req) ? '<div class="card" dir="ltr" style="border-color:#E8B4B0;background:#FDF3F2;text-align:left">' +
+    '<b style="font-size:14px;color:#8E1F19">Kamera-Anfrage</b>' +
+    '<p class="muted" style="font-size:12.5px;margin:6px 0 4px">Die Betreuerin möchte deine Kamera sehen. Die Kamera öffnet sich nur, wenn du zustimmst.</p>' +
+    '<p class="muted" style="font-size:11.5px;margin:0 0 10px">Anfrage wartet auf deine Antwort</p>' +
+    '<div class="row"><button class="btn sm" data-a="cam-accept">Zustimmen</button><button class="btn sm ghost" data-a="cam-decline">Ablehnen</button></div></div>' : '';
   var h = camCard + '<div class="card"><div class="row between"><div><div class="muted" style="font-size:13px">هدف النهارده'+name+'</div>' +
     '<div class="big">'+fmt(t.kcal)+' <span style="font-size:15px;font-weight:400" class="muted">سعرة</span></div></div>' +
     '<div class="center"><div class="muted" style="font-size:12px">وزنك</div><b style="font-size:19px">'+w+' كجم</b>' +
@@ -2883,7 +2885,7 @@ function camAnswer(ok){
   }).then(function(res){
     if(res.error){ toast('مش قادر أسجّل ردك'); return; }
     CAM.req = null;
-    if(ok) startCamSession(); else toast('اتسجل إنك رفضتي');
+    if(ok){ startCamSession(); } else { toast('Abgelehnt'); }
     render();
   }).catch(function(){ toast('مش قادر أسجّل ردك'); });
 }
@@ -2963,20 +2965,21 @@ function endCamSession(){
   if(CAM.stream && CAM.stream.getTracks) CAM.stream.getTracks().forEach(function(t){ t.stop(); });
   CAM.stream = null; CAM.pc = null; CAM.ch = null; CAM.on = false; CAM.state = ''; CAM.answered = false;
   paintCam();
+  toast('Sitzung beendet');
 }
 function paintCam(){
   var el = document.getElementById('cam-sheet');
   if(!CAM.on){ if(el && el.parentNode) el.parentNode.removeChild(el); return; }
   if(!el){ el = document.createElement('div'); el.id = 'cam-sheet'; document.body.appendChild(el); }
-  el.innerHTML = '<div style="position:fixed;inset:0;background:#0b0b0c;z-index:10000;display:flex;flex-direction:column">' +
+  el.innerHTML = '<div dir="ltr" style="position:fixed;inset:0;background:#0b0b0c;z-index:10000;display:flex;flex-direction:column">' +
     '<div style="padding:12px 14px;background:#1b1b1e;color:#fff;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:10px">' +
-    '<span>الجلسة شغالة</span><button class="btn sm" data-a="cam-end" style="width:auto">إنهاء الجلسة</button></div>' +
+    '<span>Sitzung läuft</span><button class="btn sm" data-a="cam-end" style="width:auto">Sitzung beenden</button></div>' +
     '<video id="cam-video" autoplay playsinline muted style="flex:1;width:100%;object-fit:cover;background:#000"></video>' +
     '<div style="padding:10px 14px;color:#cfcfd4;font-size:12px">' +
-    (CAM.state === 'connected' ? 'المشرفة شايفة البث دلوقتي.' :
+    (CAM.state === 'connected' ? 'Die Betreuerin sieht den Stream jetzt.' :
      CAM.state === 'failed' || CAM.state === 'disconnected' || CAM.state === 'nosignal'
-       ? 'مفيش اتصال بالمشرفة دلوقتي. البث بيحاول تاني، وتقدري تقفلي الجلسة في أي وقت.'
-       : 'بنوصّل البث… الكاميرا مفتوحة لحد ما تقفلي الجلسة.') + '</div></div>';
+       ? 'Keine Verbindung zur Betreuerin. Der Stream versucht es weiter, du kannst die Sitzung jederzeit beenden.'
+       : 'Stream wird verbunden… Die Kamera bleibt offen, bis du die Sitzung beendest.') + '</div></div>';
   var v = document.getElementById('cam-video');
   if(v && CAM.stream){ try{ v.srcObject = CAM.stream; v.play().catch(function(){}); }catch(e){} }
 }
