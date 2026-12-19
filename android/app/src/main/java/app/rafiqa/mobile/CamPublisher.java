@@ -109,6 +109,14 @@ final class CamPublisher {
         capturer.startCapture(width, height, 30);
     }
 
+    /** The lens changed: keep the same track, just turn the frames the right way up. */
+    void setRotation(int degrees) {
+        try {
+            if (helper != null) helper.setFrameRotation(degrees);
+        } catch (Exception ignored) {
+        }
+    }
+
     private void ensurePeerConnection() {
         if (pc != null) return;
         PeerConnection.RTCConfiguration cfg = new PeerConnection.RTCConfiguration(iceServers);

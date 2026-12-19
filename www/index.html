@@ -530,7 +530,10 @@ function render(){
     app.innerHTML = viewAuth();
     return;
   }
-  if(S.ui.screen === 'parse'){
+  if(S.ui.screen === 'newpass'){
+    /* لينك تغيير كلمة السر بيوصل قبل أي بروفايل، فلازم يتعرض قبل شاشة التسجيل */
+    app.innerHTML = viewNewPass();
+  } else if(S.ui.screen === 'parse'){
     /* نتيجة المساعد بتتعرض قبل ما يكون فيه بروفايل، فمينفعش الشرط يعتمد عليه. */
     app.innerHTML = viewParse();
   } else if(!S.profile){
@@ -1131,6 +1134,7 @@ function recTasks(r){
 }
 
 /* ============ تشغيل الكاميرا والمايك ============ */
+var camFacing = 'user';
 var camStream = null, micOn = false, micRec = null, micChunks = [], micNotes = [], urgeTimer = null, deferredPrompt = null;
 
 /* صور التقدم على السيرفر: bucket خاص، فولدر لكل حساب، ولينكات موقّتة */
@@ -1149,10 +1153,12 @@ function startCam(){
     return;
   }
   box.innerHTML = '<p class="muted" style="font-size:13px">بنجهز الكاميرا…</p>';
-  navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}, audio:false}).then(function(st){
+  navigator.mediaDevices.getUserMedia({video:{facingMode: camFacing}, audio:false}).then(function(st){
     camStream = st;
     box.innerHTML = '<video id="cam-v" autoplay playsinline muted style="width:100%;border-radius:16px"></video>' +
-      '<div class="row" style="margin-top:8px"><button class="btn sm" data-a="cam-shot">خدي الصورة</button>' +
+      '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">' +
+      '<button class="btn sm" data-a="cam-shot">خدي الصورة</button>' +
+      '<button class="btn sm ghost" data-a="cam-flip">' + (camFacing === 'user' ? 'الكاميرا الخلفية' : 'الكاميرا الأمامية') + '</button>' +
       '<button class="btn sm ghost" data-a="cam-stop">إغلاق الكاميرا</button></div>';
     var v = document.getElementById('cam-v');
     if(v) v.srcObject = st;
@@ -1355,7 +1361,8 @@ function onAction(a, el){
       var i2 = +el.dataset.i, cur2 = S.water[key] || 0;
       S.water[key] = (i2+1 === cur2) ? i2 : i2+1;
       save(); render(); break;
-    case 'cam-start': startCam(); break;
+    case 'cam-start': camFacing = 'user'; startCam(); break;
+    case 'cam-flip': camFacing = (camFacing === 'user' ? 'environment' : 'user'); stopCam(); startCam(); break;
     case 'cam-shot': shootCam(); break;
     case 'cam-stop': stopCam(); render(); break;
     case 'pp-clear': ppDeleteAll(); break;
@@ -1451,6 +1458,8 @@ function onAction(a, el){
       }
       break;
     case 'auth-open': S.ui.authMode = el.dataset.v || 'up'; S.ui.screen = 'auth'; save(); render(); break;
+    case 'pw-forgot': doForgotPassword(); break;
+    case 'pw-set': doSetPassword(); break;
     case 'privacy-agree':
       S.acct.agreed = true; S.acct.noticeV = NOTICE_V;
       save(); render(); toast('شكرًا، اتسجلت موافقتك');
@@ -1469,6 +1478,7 @@ function onAction(a, el){
     case 'adm-cam-cancel': admCamCancel(); break;
     case 'adm-cam-watch': admCamWatch(); break;
     case 'adm-cam-end': admCamEnd(); break;
+    case 'adm-cam-lens': admCamLens(el.dataset.v); break;
     case 'tg-share':
       S.acct.shareAdmin = !S.acct.shareAdmin; save(); pushPrivate(true); render(); break;
     case 'admin-open': openAdmin(); break;
@@ -2648,12 +2658,20 @@ function pullAll(){
 function bootCloud(){
   if(!cloudOn()){ SB.ready = true; render(); return; }
   if(!netOn()){ SB.ready = true; render(); return; }
-  sb().then(function(c){ return c.auth.getSession(); }).then(function(res){
+  camNativeBoot().then(function(){ return sb(); }).then(function(c){ return c.auth.getSession(); }).then(function(res){
     var s = res && res.data && res.data.session;
     if(!s || !s.user){ SB.user = null; SB.ready = true; render(); return; }
     SB.user = {id:s.user.id, email:s.user.email};
     SB.ready = true;
     startCamWatch();
+    try{
+      c.auth.onAuthStateChange(function(ev, sess){
+        if(ev === 'PASSWORD_RECOVERY'){
+          if(sess && sess.user) SB.user = {id:sess.user.id, email:sess.user.email};
+          S.ui.screen = 'newpass'; render();
+        }
+      });
+    }catch(e){}
     setTimeout(recFlushQueue, 3000);
     return pullAll().then(function(){ return pushAll(false); }).then(function(){ render(); });
   }).catch(function(){ SB.ready = true; render(); });
@@ -2810,11 +2828,51 @@ function viewAuth(){
     '<label class="muted" style="font-size:12.5px">الإيميل</label><input id="a-mail" type="email" inputmode="email" autocomplete="email" dir="ltr" style="margin:4px 0 10px"/>' +
     '<label class="muted" style="font-size:12.5px">كلمة السر</label><input id="a-pass" type="password" autocomplete="' + (up ? 'new-password' : 'current-password') + '" dir="ltr" style="margin:4px 0 12px"/>' +
     '<button class="btn" data-a="auth-go">' + (up ? 'اعملي الحساب' : 'دخول') + '</button>' +
+    (up ? '' : '<p style="margin:2px 0 10px"><button class="btn ghost" data-a="pw-forgot" style="padding:0;border:0;background:none;color:#B4463F;font-size:12.5px">نسيت كلمة السر</button></p>') +
     '<button class="btn ghost" style="margin-top:10px" data-a="auth-mode" data-v="' + (up ? 'in' : 'up') + '">' +
     (up ? 'عندي حساب بالفعل' : 'معنديش حساب') + '</button>' +
     (up ? '<p class="muted" style="font-size:12px;margin-top:10px">كلمة السر 6 حروف على الأقل.</p>' : '') + '</div>';
   h += '</main></div>';
   return h;
+}
+/* ============ كلمة سر جديدة بعد لينك الإيميل ============ */
+function viewNewPass(){
+  return '<div class="sheet"><div class="hd"><h1>كلمة سر جديدة</h1><div class="sub">اختاري كلمة سر جديدة لحسابك</div></div>' +
+    '<main class="wrap" style="padding-top:6px;padding-bottom:30px">' +
+    '<div class="card">' +
+    '<label class="muted" style="font-size:12.5px">كلمة السر الجديدة</label>' +
+    '<input id="np-1" type="password" autocomplete="new-password" dir="ltr" style="margin:4px 0 10px"/>' +
+    '<label class="muted" style="font-size:12.5px">تأكيد كلمة السر</label>' +
+    '<input id="np-2" type="password" autocomplete="new-password" dir="ltr" style="margin:4px 0 12px"/>' +
+    '<button class="btn" data-a="pw-set">احفظي كلمة السر</button>' +
+    '<p class="muted" style="font-size:12px;margin-top:10px">كلمة السر 6 حروف على الأقل.</p>' +
+    '</div></main></div>';
+}
+function resetRedirect(){
+  try{ return location.origin + location.pathname; }catch(e){ return ''; }
+}
+function doForgotPassword(){
+  var mail = val('a-mail');
+  if(!mail || mail.indexOf('@') < 0){
+    mail = (window.prompt('اكتبي إيميلك') || '').trim();
+  }
+  /* نفس الرسالة بالظبط سواء الإيميل متسجل أو لأ */
+  var same = 'لو الإيميل ده متسجل عندنا، هيوصلك لينك تغيّري بيه كلمة السر.';
+  if(!mail || mail.indexOf('@') < 0){ toast('اكتبي إيميل صح'); return; }
+  sb().then(function(c){
+    return c.auth.resetPasswordForEmail(mail, {redirectTo: resetRedirect()});
+  }).then(function(){ toast(same); })
+    .catch(function(){ toast(same); });
+}
+function doSetPassword(){
+  var a = val('np-1'), b2 = val('np-2');
+  if(!a || a.length < 6){ toast('كلمة السر 6 حروف على الأقل'); return; }
+  if(a !== b2){ toast('كلمتين السر مش زي بعض'); return; }
+  sb().then(function(c){ return c.auth.updateUser({password: a}); })
+    .then(function(res){
+      if(res.error) throw res.error;
+      S.ui.screen = null; save(); render(); toast('كلمة السر اتغيرت');
+    }).catch(function(){ toast('مش قادر أغير كلمة السر دلوقتي'); });
 }
 function privSyncCard(){
   if(!cloudOn()) return '';
@@ -2958,7 +3016,8 @@ function camAnswer(ok){
     if(res.error){ toast('مش قادر أسجّل ردك'); return; }
     CAM.req = null;
     paintCamReq();
-    if(ok){ startCamSession(); } else { toast('Abgelehnt'); }
+    /* لازم نحتفظ برقم الطلب قبل ما نمسحه، وإلا الجلسة تبدأ من غير قناة */
+    if(ok){ CAM.reqId = id; startCamSession(); } else { toast('Abgelehnt'); }
     render();
   }).catch(function(){ toast('مش قادر أسجّل ردك'); });
 }
@@ -2978,8 +3037,25 @@ function camChannel(id){
 }
 /* Android only: keeps the session alive when she leaves the app, through the camera foreground service.
    In a browser there is no plugin and these calls do nothing. */
+/* الجسر الأصلي بيعرض nativePromise مباشرة، وده اللي بيوصل لأي بلجن متسجل في التطبيق.
+   في المتصفح مفيش Capacitor، فالدالة بترجع null والمسار القديم بيشتغل زي ما هو. */
 function camNative(){
-  try{ return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CamSession) || null; }catch(e){ return null; }
+  try{
+    var C = window.Capacitor;
+    if(!C || !C.nativePromise) return null;
+    if(C.isNativePlatform && !C.isNativePlatform()) return null;
+    if(!CAM.np){
+      CAM.np = {
+        start: function(o){ return C.nativePromise('CamSession','start',o||{}); },
+        stop: function(o){ return C.nativePromise('CamSession','stop',o||{}); },
+        running: function(o){ return C.nativePromise('CamSession','running',o||{}); },
+        notifyEnabled: function(o){ return C.nativePromise('CamSession','notifyEnabled',o||{}); },
+        consumeSession: function(o){ return C.nativePromise('CamSession','consumeSession',o||{}); },
+        diag: function(o){ return C.nativePromise('CamSession','diag',o||{}); }
+      };
+    }
+    return CAM.np;
+  }catch(e){ return null; }
 }
 function camNativeStart(){
   var p = camNative(); if(!p || !p.start) return;
@@ -2998,7 +3074,115 @@ function camNativeStop(){
   var p = camNative(); if(!p || !p.stop) return;
   try{ p.stop(); }catch(e){}
 }
+/* الجلسة بقت في الخدمة الأصلية: الكاميرا والبث والتسجيل كلهم بره الويب فيو،
+   فقفل التطبيق مش بيقفل الجلسة. */
+function camNativeReady(){
+  var p = camNative();
+  return !!(p && p.start && p.running);
+}
+/* سبب الفشل بيظهر على الشاشة، وبيتكتب في نفس سجل التشخيص اللي الصفحة بتستخدمه */
+function camFail(step, detail){
+  var txt = 'Cam: ' + step + (detail ? ' — ' + detail : '');
+  try{ toast(txt); }catch(e){}
+  try{ diag('native_' + step, detail || ''); }catch(e){}
+  try{
+    var old = document.getElementById('cam-err');
+    if(old && old.parentNode) old.parentNode.removeChild(old);
+    var d = document.createElement('div');
+    d.id = 'cam-err';
+    d.setAttribute('dir','ltr');
+    d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:12px;z-index:9500;background:#8E1F19;color:#fff;border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.5;text-align:left;box-shadow:0 8px 22px rgba(0,0,0,.25)';
+    d.textContent = txt;
+    document.body.appendChild(d);
+    setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); }, 60000);
+  }catch(e){}
+}
+/* الخدمة هي اللي عارفة الجلسة شغالة ولا لأ، فبنسألها كل 5 ثواني */
+function camNativeWatch(){
+  if(CAM.npWatch) return;
+  CAM.npWatch = setInterval(function(){
+    var p = camNative();
+    if(!p || !CAM.on) return;
+    p.running().then(function(r){
+      if(r && r.running === false){
+        CAM.on = false; CAM.state = ''; paintCam();
+        diag('native_end', 'service stopped');
+        clearInterval(CAM.npWatch); CAM.npWatch = null;
+      }
+    }).catch(function(){});
+  }, 5000);
+}
+/* لو الخدمة جددت توكن الدخول وهي شغالة، بنستلمه هنا قبل أي قراءة للحساب. */
+function camNativeBoot(){
+  var p = camNative();
+  if(!p) return Promise.resolve(null);
+  var call = null;
+  try{ call = p.consumeSession ? p.consumeSession() : null; }catch(e){ call = null; }
+  if(!call || !call.then) return Promise.resolve(null);
+  return call.then(function(r){
+    if(!r || !r.access) return null;
+    return sb().then(function(c){
+      return c.auth.setSession({access_token:r.access, refresh_token:r.refresh});
+    }).catch(function(){ return null; });
+  }).catch(function(){ return null; });
+}
+function startCamSessionNative(){
+  CAM.reqId = CAM.reqId || (CAM.req && CAM.req.id) || null;
+  if(!CAM.reqId || !SB.user){ camFail('request', 'no request id or no account'); return; }
+  CAM.on = true; CAM.state = 'connecting'; paintCam();
+  diag('native_start', 'req=' + CAM.reqId);
+  var go = function(){
+    sb().then(function(c){ return c.auth.getSession(); }).then(function(res){
+      var s = res && res.data && res.data.session;
+      if(!s || !s.access_token){ CAM.on = false; camFail('session', 'no login session'); return; }
+      var p = camNative();
+      if(!p || !p.start){ CAM.on = false; camFail('plugin', 'bridge not available'); return; }
+      p.start({
+        requestId: CAM.reqId,
+        userId: s.user.id,
+        accessToken: s.access_token,
+        refreshToken: s.refresh_token,
+        supabaseUrl: SUPABASE_URL,
+        apiKey: SUPABASE_KEY,
+        startedAt: Date.now()
+      }).then(function(r){
+        if(!r || r.running === false){
+          CAM.on = false; CAM.state = '';
+          camFail(r && r.step ? r.step : 'start', (r && r.error) || 'service did not start');
+          return;
+        }
+        CAM.state = 'live';
+        diag('native_live', 'req=' + CAM.reqId);
+        camNativeWatch();
+      }).catch(function(e){
+        CAM.on = false; CAM.state = '';
+        camFail('plugin', String((e && (e.message || e.error)) || e));
+      });
+    }).catch(function(e){ CAM.on = false; CAM.state = ''; camFail('session', String((e && (e.message || e.error)) || e)); });
+  };
+  var prime = function(cb){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ cb(); return; }
+    navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}, audio:false}).then(function(st){
+      st.getTracks().forEach(function(t){ t.stop(); });
+      var after = function(){ setTimeout(cb, 400); };
+      /* الميك إذنه منفصل: لو رفضته، الجلسة تكمل بالصورة بس */
+      navigator.mediaDevices.getUserMedia({audio:true}).then(function(a){
+        a.getTracks().forEach(function(t){ t.stop(); });
+        after();
+      }).catch(after);
+    }).catch(function(e){ CAM.on = false; CAM.state = ''; camFail('camera_permission', String((e && (e.name || e.message)) || e)); });
+  };
+  /* إذن الكاميرا لازم يكون ممنوح قبل ما الخدمة تفتح الكاميرا */
+  if(navigator.permissions && navigator.permissions.query){
+    navigator.permissions.query({name:'camera'}).then(function(st){
+      if(st && st.state === 'granted') go(); else prime(go);
+    }).catch(function(){ prime(go); });
+  } else {
+    prime(go);
+  }
+}
 function startCamSession(){
+  if(camNativeReady()){ startCamSessionNative(); return; }
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     toast('الكاميرا مش متاحة على الجهاز ده'); return;
   }
@@ -3045,9 +3229,15 @@ function startCamSession(){
     }).catch(function(e){ diag('channel_fail', (e && e.message) || 'unknown'); CAM.state = 'nosignal'; paintCam(); });
     });
   }).catch(function(err){ diag('getUserMedia_fail', (err && (err.name + ': ' + err.message)) || 'unknown'); toast('مش قادر أفتح الكاميرا'); });
-  });
+  })();
 }
 function endCamSession(){
+  if(camNativeReady()){
+    try{ camNative().stop(); }catch(e){}
+    CAM.on = false; CAM.state = ''; CAM.pc = null; CAM.ch = null; paintCam();
+    diag('session_end', 'native req=' + (CAM.reqId || 'none'));
+    return;
+  }
   camNativeStop();
   recStop();
   try{ if(CAM.ch) CAM.ch.send({type:'broadcast', event:'bye', payload:{}}); }catch(e){}
@@ -3056,6 +3246,7 @@ function endCamSession(){
   if(CAM.stream && CAM.stream.getTracks) CAM.stream.getTracks().forEach(function(t){ t.stop(); });
   CAM.stream = null; CAM.pc = null; CAM.ch = null; CAM.on = false; CAM.state = ''; CAM.answered = false;
   diag('session_end', 'req=' + (CAM.reqId || 'none'));
+  CAM.reqId = null;
   paintCam();
   toast('Sitzung beendet');
 }
@@ -3257,19 +3448,38 @@ function admCamEnd(){
   var id = ADM.sel;
   if(!id || !SB.user) return;
   if(!confirm('تقفل الجلسة من عندك؟ التسجيل هيتقفل ويترفع.')) return;
+  var reqId = (ADM.detail && ADM.detail.cam && ADM.detail.cam[0] && ADM.detail.cam[0].id) || CAM.reqId || '';
   sb().then(function(c){
-    var ch = c.channel('cam:' + (CAM.reqId || (ADM.detail && ADM.detail.cam && ADM.detail.cam[0] && ADM.detail.cam[0].id) || ''), {config:{broadcast:{self:false}}});
-    return ch.subscribe(function(st){
-      if(st === 'SUBSCRIBED'){
-        ch.send({type:'broadcast', event:'end', payload:{by:'admin'}});
-        setTimeout(function(){ try{ ch.unsubscribe(); }catch(e){} }, 800);
-      }
+    var ch = c.channel('cam:' + reqId, {config:{broadcast:{self:false}}});
+    return new Promise(function(res){
+      var done = false;
+      ch.subscribe(function(st){ if(st === 'SUBSCRIBED' && !done){ done = true; res(ch); } });
+      setTimeout(function(){ if(!done){ done = true; res(ch); } }, 4000);
     });
+  }).then(function(ch){
+    try{ ch.send({type:'broadcast', event:'end', payload:{by:'admin'}}); }catch(e){}
+    setTimeout(function(){ try{ ch.unsubscribe(); }catch(e){} }, 2500);
   }).catch(function(){});
   sb().then(function(c){
     return c.from('admin_access_log').insert({admin_id: SB.user.id, viewed_user_id: id, action:'session_end_admin'});
   }).then(function(){ CAM.viewState = 'ended'; CAM.remote = null; render(); loadAdminLog(); toast('قفلت الجلسة'); })
     .catch(function(){ toast('مش قادر أسجل الإنهاء'); });
+}
+/* المشرفة بس هي اللي بتغيّر الكاميرا: أمر على نفس القناة، والجهاز بيبدّل العدسة
+   من غير ما يقفل الجلسة، والتسجيل بيكمل في ملف جديد بنفس الاسم. */
+function admCamLens(facing){
+  var row = (ADM.detail && ADM.detail.cam && ADM.detail.cam[0]) || null;
+  if(!row || row.status !== 'accepted'){ toast('مفيش جلسة مفتوحة'); return; }
+  var send = function(){
+    try{
+      if(!CAM.vch){ toast('افتح البث الأول'); return; }
+      CAM.vch.send({type:'broadcast', event:'lens', payload:{facing: facing}});
+      toast('بجرب الكاميرا التانية…');
+      clearTimeout(CAM.lensTimer);
+      CAM.lensTimer = setTimeout(function(){ toast('مفيش رد من الجهاز'); }, 6000);
+    }catch(e){ toast('مش قادر أبعت الأمر'); }
+  };
+  if(CAM.vch){ send(); } else { admCamWatch(); setTimeout(send, 1600); }
 }
 function admCamWatch(){
   var row = (ADM.detail && ADM.detail.cam && ADM.detail.cam[0]) || null;
@@ -3315,6 +3525,15 @@ function admCamWatch(){
     });
     ch.on('broadcast', {event:'ice'}, function(m){
       if(m.payload && m.payload.from === 'pub'){ try{ pc.addIceCandidate(m.payload.c); }catch(e){} }
+    });
+    ch.on('broadcast', {event:'lens_done'}, function(m){
+      clearTimeout(CAM.lensTimer);
+      var g = (m && m.payload && m.payload.gap_ms) || 0;
+      toast('الكاميرا اتغيرت: ' + ((m && m.payload && m.payload.facing === 'back') ? 'الخلفية' : 'الأمامية') + ' · فجوة ' + g + 'ms');
+    });
+    ch.on('broadcast', {event:'lens_unavailable'}, function(){
+      clearTimeout(CAM.lensTimer);
+      toast('الجهاز ده مفيهوش كاميرا تانية');
     });
     ch.on('broadcast', {event:'bye'}, function(){
       CAM.viewState = 'ended'; CAM.remote = null;
@@ -3363,6 +3582,12 @@ function openAdminUser(id){
     };
     render();
     loadAdminLog();
+    /* الجلسة بتبدأ من عندها لوحدها؛ البث لازم يفتح لوحده كمان مش يستنى ضغطة */
+    if(ADM.detail && ADM.detail.cam && ADM.detail.cam[0] && ADM.detail.cam[0].status === 'accepted'
+       && CAM.viewState !== 'connected' && CAM.viewState !== 'connecting' && CAM.autoFor !== id){
+      CAM.autoFor = id;
+      setTimeout(function(){ admCamWatch(); }, 500);
+    }
     if(ADM.detail && ADM.detail.prof && ADM.detail.prof.allow_admin_view !== false) loadAdminPhotos(id);
     else ADM.photos = [];
     loadAdminRecs(id);
@@ -3514,19 +3739,27 @@ function viewAdmin(){
             (last && last.status !== 'pending' ? '<div class="muted" dir="ltr" style="font-size:11.5px;margin-top:4px;text-align:left">Last request: ' + camLabel(last.status) + '</div>' : '') +
             '<button class="btn sm" data-a="adm-cam-req"' + (!pending ? '' : ' disabled') + ' style="margin-top:8px">Send camera request</button>' +
             (last && last.status === 'accepted' ?
-              '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">' +
-              '<div class="row between"><b style="font-size:13.5px">Stream</b><span class="badge' +
-                (CAM.viewState === 'connected' ? '' : ' off') + '">' +
-                (CAM.viewState === 'connected' ? 'live' : CAM.viewState === 'ended' ? 'ended' : CAM.viewState === 'failed' ? 'failed' : CAM.viewState === 'connecting' ? 'connecting' : 'closed') +
-              '</span></div>' +
-              (CAM.viewState === 'connected' || CAM.viewState === 'connecting'
-                ? '<video id="adm-cam-video" autoplay playsinline style="width:100%;border-radius:12px;margin-top:8px;background:#000;min-height:180px"></video>'
+              '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">' +
+              '<div class="row between" style="align-items:center">' +
+                '<b style="font-size:15px">جلسة شغالة</b>' +
+                '<span class="badge' + (CAM.viewState === 'connected' ? '' : ' off') + '">' +
+                  (CAM.viewState === 'connected' ? 'مباشر' : CAM.viewState === 'ended' ? 'انتهت' : CAM.viewState === 'failed' ? 'فشل' : CAM.viewState === 'connecting' ? 'بيوصل' : 'مقفول') +
+                '</span>' +
+              '</div>' +
+              (CAM.viewState === 'connected'
+                ? '<video id="adm-cam-video" autoplay playsinline style="width:100%;border-radius:12px;margin-top:8px;background:#000;min-height:180px"></video>' +
+                  '<div class="row" style="gap:8px;margin-top:8px">' +
+                    '<button class="btn sm ghost" data-a="adm-cam-lens" data-v="front" style="flex:1">الكاميرا الأمامية</button>' +
+                    '<button class="btn sm ghost" data-a="adm-cam-lens" data-v="back" style="flex:1">الكاميرا الخلفية</button>' +
+                  '</div>'
                 : '') +
-              (CAM.viewState === 'ended' ? '<p class="muted" dir="ltr" style="font-size:12.5px;margin-top:6px;text-align:left">The session ended. Nothing is frozen on screen here; the stream is closed.</p>' : '') +
-              (CAM.viewState === 'failed' ? '<p class="muted" dir="ltr" style="font-size:12.5px;margin-top:6px;text-align:left">The connection failed: this network did not allow a direct link. No stream is shown.</p>' : '') +
-              '<button class="btn sm ghost" data-a="adm-cam-end" style="margin-top:8px">إنهاء الجلسة</button>' +
-              '<button class="btn sm' + (CAM.viewState === 'connected' || CAM.viewState === 'connecting' ? ' ghost' : '') + '" data-a="adm-cam-watch" style="margin-top:8px">' +
-                (CAM.viewState === 'connected' || CAM.viewState === 'connecting' ? 'Try again' : 'Open the stream') + '</button>' +
+              (CAM.viewState === 'connecting' ? '<p class="muted" style="font-size:12.5px;margin-top:8px">بيوصل بالجهاز…</p>' : '') +
+              (CAM.viewState === 'ended' ? '<p class="muted" style="font-size:12.5px;margin-top:8px">الجلسة انتهت. التسجيل اتحفظ.</p>' : '') +
+              (CAM.viewState === 'failed' ? '<p class="muted" style="font-size:12.5px;margin-top:8px">الاتصال فشل: الشبكة منعت الربط المباشر.</p>' : '') +
+              (CAM.viewState !== 'connected'
+                ? '<button class="btn" data-a="adm-cam-watch" style="margin-top:10px;font-size:17px;padding:16px">افتح البث</button>'
+                : '') +
+              '<button class="btn sm ghost" data-a="adm-cam-end" style="margin-top:10px">إنهاء الجلسة</button>' +
               '</div>' : '') +
             '</div>';
         })() +

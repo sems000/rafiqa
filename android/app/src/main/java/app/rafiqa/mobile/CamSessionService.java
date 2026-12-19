@@ -67,8 +67,6 @@ public class CamSessionService extends Service {
     private CamCamera camera;
     private CamUploader uploader;
 
-    private File recordingFile;
-    private long recordStartMs = 0L;
     private String sessionUserId;
     private boolean cameraReady = false;
     private boolean ending = false;
@@ -155,6 +153,7 @@ public class CamSessionService extends Service {
             return true;
         } catch (Exception e) {
             Log.w(TAG, "foreground refused: " + e.getMessage());
+            SessionStore.setStep(this, "foreground", String.valueOf(e.getMessage()));
             running = false;
             return false;
         }
@@ -238,17 +237,17 @@ public class CamSessionService extends Service {
         String req = requestId;
         sessionUserId = SessionStore.userId(this);
         if (url == null || key == null || req == null || sessionUserId == null) {
+            SessionStore.setStep(this, "session_args", "request/user/url/key missing");
             finish("missing_session");
             return;
         }
 
-        File dir = new File(getFilesDir(), "recordings");
+        final File dir = new File(getFilesDir(), "recordings");
         if (!dir.exists()) dir.mkdirs();
-        recordStartMs = System.currentTimeMillis();
-        recordingFile = new File(dir, "rec-" + req + "-" + recordStartMs + ".mp4");
 
         List<PeerConnection.IceServer> ice = CamUploader.fetchIce(this, url, key, token);
         if (ice.isEmpty()) {
+            SessionStore.setStep(this, "turn_fallback", "turn function returned no ice servers");
             ice = new ArrayList<PeerConnection.IceServer>();
             ice.add(new PeerConnection.IceServer("stun:stun.cloudflare.com:3478"));
             ice.add(new PeerConnection.IceServer("stun:stun.cloudflare.com:443"));
@@ -281,14 +280,16 @@ public class CamSessionService extends Service {
 
         SurfaceTexture texture = publisher.surfaceTexture();
         if (texture == null) {
+            SessionStore.setStep(this, "capture", "no surface texture");
             finish("no_texture");
             return;
         }
 
-        camera = new CamCamera(this, texture, recordingFile, withAudio, new CamCamera.Listener() {
+        camera = new CamCamera(this, texture, dir, req, withAudio, new CamCamera.Listener() {
             @Override
             public void onReady(int width, int height, int rotationDegrees) {
                 if (ending) return;
+                SessionStore.setStep(CamSessionService.this, "live", "camera " + width + "x" + height);
                 cameraReady = true;
                 if (publisher != null) publisher.startCapture(width, height, rotationDegrees);
                 // The panel asks for an offer by sending "join"; offer once on our own too,
@@ -297,8 +298,38 @@ public class CamSessionService extends Service {
             }
 
             @Override
+            public void onLensChanged(boolean back, int rotationDegrees, long gapMs) {
+                if (publisher != null) publisher.setRotation(rotationDegrees);
+                SessionStore.setStep(CamSessionService.this, "lens", (back ? "back" : "front") + " gap " + gapMs + "ms");
+                try {
+                    JSONObject p = new JSONObject();
+                    p.put("facing", back ? "back" : "front");
+                    p.put("gap_ms", gapMs);
+                    if (realtime != null) realtime.send("lens_done", p);
+                } catch (Exception ignored) {
+                }
+            }
+
+            @Override
+            public void onSegment(File file, long startedAtMs) {
+                uploadSegment(file, startedAtMs);
+            }
+
+            @Override
+            public void onLensUnavailable(String reason) {
+                SessionStore.setStep(CamSessionService.this, "lens_unavailable", String.valueOf(reason));
+                try {
+                    JSONObject p = new JSONObject();
+                    p.put("reason", reason == null ? "" : reason);
+                    if (realtime != null) realtime.send("lens_unavailable", p);
+                } catch (Exception ignored) {
+                }
+            }
+
+            @Override
             public void onError(String message) {
                 Log.w(TAG, "camera error: " + message);
+                SessionStore.setStep(CamSessionService.this, "camera", message);
                 finish("camera_failed");
             }
         });
@@ -308,6 +339,7 @@ public class CamSessionService extends Service {
         realtime = new CamRealtime(url, key, req, new CamRealtime.Listener() {
             @Override
             public void onJoined() {
+                SessionStore.setStep(CamSessionService.this, "signal_joined", "");
                 if (cameraReady && publisher != null) publisher.offer();
             }
 
@@ -319,9 +351,21 @@ public class CamSessionService extends Service {
             @Override
             public void onGone(String reason) {
                 Log.i(TAG, "signalling gone: " + reason);
+                SessionStore.setStep(CamSessionService.this, "signal_gone", String.valueOf(reason));
             }
         });
         realtime.connect();
+        // If the room never opens, say so instead of hanging in "connecting".
+        workerHandler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (ending) return;
+                String step = SessionStore.lastStep(CamSessionService.this);
+                if (!"signal_joined".equals(step) && !"live".equals(step)) {
+                    SessionStore.setStep(CamSessionService.this, "signal_timeout", "room did not open in 10s");
+                }
+            }
+        }, 10000L);
     }
 
     private void handleBroadcast(String event, JSONObject payload) {
@@ -338,6 +382,17 @@ public class CamSessionService extends Service {
             if ("ice".equals(event)) {
                 JSONObject c = payload.optJSONObject("c");
                 if (c != null && publisher != null) publisher.addRemoteIce(c);
+                return;
+            }
+            if ("lens".equals(event)) {
+                String facing = payload == null ? "" : payload.optString("facing", "");
+                boolean back = "back".equals(facing);
+                if (camera != null && cameraReady) camera.switchLens(back);
+                else if (realtime != null) {
+                    JSONObject p = new JSONObject();
+                    p.put("reason", "no_session");
+                    realtime.send("lens_unavailable", p);
+                }
                 return;
             }
             if ("end".equals(event)) {
@@ -418,37 +473,59 @@ public class CamSessionService extends Service {
                 } catch (Exception ignored) {
                 }
 
-                final String name = uploadName();
-                if (recordingFile != null && recordingFile.exists() && recordingFile.length() > 0
-                        && name != null && sessionUserId != null) {
-                    SessionStore.addPending(CamSessionService.this, recordingFile.getAbsolutePath(), name, sessionUserId);
-                    uploader.uploadWithRetry(recordingFile, name, sessionUserId, new CamUploader.Done() {
-                        @Override
-                        public void onResult(boolean ok, String detail) {
-                            Log.i(TAG, "upload " + (ok ? "ok " : "failed ") + detail);
-                            if (ok) {
-                                try {
-                                    if (recordingFile != null) recordingFile.delete();
-                                } catch (Exception ignored) {
+                final File last = camera != null ? camera.currentFile() : null;
+                final long lastStart = camera != null ? camera.currentStartMs() : 0L;
+                if (last != null && last.exists() && last.length() > 0) {
+                    final String name = segmentName(lastStart);
+                    if (name != null && sessionUserId != null) {
+                        SessionStore.addPending(CamSessionService.this, last.getAbsolutePath(), name, sessionUserId);
+                        uploader.uploadWithRetry(last, name, sessionUserId, new CamUploader.Done() {
+                            @Override
+                            public void onResult(boolean ok, String detail) {
+                                Log.i(TAG, "upload " + (ok ? "ok " : "failed ") + detail);
+                                if (ok) {
+                                    try {
+                                        last.delete();
+                                    } catch (Exception ignored) {
+                                    }
                                 }
+                                notifyEnded(reason);
+                                stopSelf();
                             }
-                            notifyEnded(reason);
-                            stopSelf();
-                        }
-                    });
-                } else {
-                    notifyEnded(reason);
-                    stopSelf();
+                        });
+                        return;
+                    }
                 }
+                notifyEnded(reason);
+                stopSelf();
             }
         });
     }
 
     /** Same shape the web build used: <request id>-<start ms>-<seconds>s.<ext> */
-    private String uploadName() {
-        if (recordingFile == null || requestId == null) return null;
-        long secs = Math.max(1L, Math.round((System.currentTimeMillis() - recordStartMs) / 1000.0));
-        return requestId + "-" + recordStartMs + "-" + secs + "s.mp4";
+    private String segmentName(long startedAtMs) {
+        if (requestId == null || startedAtMs <= 0L) return null;
+        long secs = Math.max(1L, Math.round((System.currentTimeMillis() - startedAtMs) / 1000.0));
+        return requestId + "-" + startedAtMs + "-" + secs + "s.mp4";
+    }
+
+    /** A recording segment closed by a lens switch: upload it while the session keeps running. */
+    private void uploadSegment(final File file, final long startedAtMs) {
+        final String name = segmentName(startedAtMs);
+        if (file == null || name == null || sessionUserId == null) return;
+        SessionStore.addPending(this, file.getAbsolutePath(), name, sessionUserId);
+        new CamUploader(this).uploadWithRetry(file, name, sessionUserId, new CamUploader.Done() {
+            @Override
+            public void onResult(boolean ok, String detail) {
+                Log.i(TAG, "segment upload " + (ok ? "ok " : "failed ") + detail);
+                if (ok) {
+                    try {
+                        file.delete();
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        });
     }
 
     private void notifyEnded(String reason) {

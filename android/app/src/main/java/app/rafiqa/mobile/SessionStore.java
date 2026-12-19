@@ -62,6 +62,18 @@ final class SessionStore {
                 .remove("refreshToken").apply();
     }
 
+    static void setStep(Context ctx, String step, String detail) {
+        p(ctx).edit()
+                .putString("lastStep", step == null ? "" : step)
+                .putString("lastError", detail == null ? "" : detail)
+                .putLong("lastAt", System.currentTimeMillis())
+                .apply();
+    }
+
+    static String lastStep(Context ctx) { return p(ctx).getString("lastStep", ""); }
+    static String lastError(Context ctx) { return p(ctx).getString("lastError", ""); }
+    static long lastAt(Context ctx) { return p(ctx).getLong("lastAt", 0L); }
+
     /** A recording that is written but not yet in the bucket. Retried whenever the service runs. */
     static void addPending(Context ctx, String path, String name, String userId) {
         try {

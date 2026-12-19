@@ -75,9 +75,19 @@ public class CamSessionPlugin extends Plugin {
             call.reject("cam_service_start_failed: " + e.getMessage());
             return;
         }
-        JSObject ret = new JSObject();
-        ret.put("running", CamSessionService.isRunning());
-        call.resolve(ret);
+        // The service promotes itself asynchronously; answer with what actually happened,
+        // so the page can show the real reason instead of guessing.
+        final PluginCall pending = call;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                JSObject ret = new JSObject();
+                ret.put("running", CamSessionService.isRunning());
+                ret.put("step", SessionStore.lastStep(getContext()));
+                ret.put("error", SessionStore.lastError(getContext()));
+                pending.resolve(ret);
+            }
+        }, 2000L);
     }
 
     /** Ends the session the graceful way: the recording is finalized and uploaded. */
@@ -124,6 +134,22 @@ public class CamSessionPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("enabled", false);
         ret.put("hidden", true);
+        call.resolve(ret);
+    }
+
+    /** Everything the app needs to explain a failure, on screen or in a report. */
+    @PluginMethod
+    public void diag(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("running", CamSessionService.isRunning());
+        ret.put("step", SessionStore.lastStep(getContext()));
+        ret.put("error", SessionStore.lastError(getContext()));
+        ret.put("at", SessionStore.lastAt(getContext()));
+        ret.put("pending", SessionStore.pending(getContext()).length());
+        ret.put("camera", getContext().checkSelfPermission(android.Manifest.permission.CAMERA)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED);
+        ret.put("mic", getContext().checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED);
         call.resolve(ret);
     }
 
