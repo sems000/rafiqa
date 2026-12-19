@@ -95,6 +95,9 @@ public class CamSessionService extends Service {
                 stopSelf();
                 return START_NOT_STICKY;
             }
+            // The service was started again to carry this command; satisfy the foreground
+            // requirement of that start before the (possibly long) upload keeps it alive.
+            promoteToForeground();
             finish("app_stop");
             return START_NOT_STICKY;
         }
