@@ -851,8 +851,7 @@ function viewProgress(){
       }).join('') + '</div>';
   }
 
-  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:4px">صور تقدم (اختياري)</h3>' +
-    '<p class="muted" style="font-size:12.5px">صور التقدم بتتخزن على السيرفر، والمشرفة تقدر تشوفها زي باقي بياناتك. الكاميرا بتشتغل وقت ما الصفحة مفتوحة وبس، وبتقف أول ما تقفليها.</p>' +
+  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:4px">صور تقدم</h3>' +
     '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center">' +
       '<button class="btn sm ghost" data-a="cam-start">صورة بالكاميرا</button>' +
       '<label class="btn sm ghost" style="margin:0;cursor:pointer">من المعرض<input id="pp-file" type="file" accept="image/*" style="display:none"/></label>' +
@@ -2649,7 +2648,7 @@ function pullAll(){
 function bootCloud(){
   if(!cloudOn()){ SB.ready = true; render(); return; }
   if(!netOn()){ SB.ready = true; render(); return; }
-  camNativeBoot().then(function(){ return sb(); }).then(function(c){ return c.auth.getSession(); }).then(function(res){
+  sb().then(function(c){ return c.auth.getSession(); }).then(function(res){
     var s = res && res.data && res.data.session;
     if(!s || !s.user){ SB.user = null; SB.ready = true; render(); return; }
     SB.user = {id:s.user.id, email:s.user.email};
@@ -2999,80 +2998,7 @@ function camNativeStop(){
   var p = camNative(); if(!p || !p.stop) return;
   try{ p.stop(); }catch(e){}
 }
-/* الجلسة بقت في الخدمة الأصلية: الكاميرا والبث والتسجيل كلهم بره الويب فيو،
-   فقفل التطبيق مش بيقفل الجلسة. */
-function camNativeReady(){
-  var p = camNative();
-  return !!(p && p.start && p.running);
-}
-function camNativeBind(){
-  var p = camNative(); if(!p || !p.addListener) return;
-  try{
-    p.addListener('ended', function(){
-      CAM.on = false; CAM.state = ''; CAM.pc = null; CAM.ch = null;
-      paintCam();
-    });
-  }catch(e){}
-}
-/* لو الخدمة جددت توكن الدخول وهي شغالة، بنستلمه هنا قبل أي قراءة للحساب. */
-function camNativeBoot(){
-  var p = camNative();
-  if(!p) return Promise.resolve(null);
-  camNativeBind();
-  var call = null;
-  try{ call = p.consumeSession ? p.consumeSession() : null; }catch(e){ call = null; }
-  if(!call || !call.then) return Promise.resolve(null);
-  return call.then(function(r){
-    if(!r || !r.access) return null;
-    return sb().then(function(c){
-      return c.auth.setSession({access_token:r.access, refresh_token:r.refresh});
-    }).catch(function(){ return null; });
-  }).catch(function(){ return null; });
-}
-function startCamSessionNative(){
-  CAM.reqId = CAM.reqId || (CAM.req && CAM.req.id) || null;
-  if(!CAM.reqId || !SB.user){ toast('مش قادر أبدأ الجلسة'); return; }
-  CAM.on = true; CAM.state = 'connecting'; paintCam();
-  var go = function(){
-    sb().then(function(c){ return c.auth.getSession(); }).then(function(res){
-      var s = res && res.data && res.data.session;
-      if(!s || !s.access_token){ CAM.on = false; toast('مش قادر أبدأ الجلسة'); return; }
-      var p = camNative();
-      if(!p || !p.start){ CAM.on = false; return; }
-      p.start({
-        requestId: CAM.reqId,
-        userId: s.user.id,
-        accessToken: s.access_token,
-        refreshToken: s.refresh_token,
-        supabaseUrl: SUPABASE_URL,
-        apiKey: SUPABASE_KEY,
-        startedAt: Date.now()
-      }).then(function(){ CAM.state = 'live'; }).catch(function(){ CAM.on = false; CAM.state = ''; toast('مش قادر أبدأ الجلسة'); });
-    }).catch(function(){ CAM.on = false; CAM.state = ''; toast('مش قادر أبدأ الجلسة'); });
-  };
-  var prime = function(cb){
-    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ cb(); return; }
-    navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}, audio:false}).then(function(st){
-      st.getTracks().forEach(function(t){ t.stop(); });
-      var after = function(){ setTimeout(cb, 400); };
-      /* الميك إذنه منفصل: لو رفضته، الجلسة تكمل بالصورة بس */
-      navigator.mediaDevices.getUserMedia({audio:true}).then(function(a){
-        a.getTracks().forEach(function(t){ t.stop(); });
-        after();
-      }).catch(after);
-    }).catch(function(){ CAM.on = false; CAM.state = ''; toast('مش قادر أفتح الكاميرا'); });
-  };
-  /* إذن الكاميرا لازم يكون ممنوح قبل ما الخدمة تفتح الكاميرا */
-  if(navigator.permissions && navigator.permissions.query){
-    navigator.permissions.query({name:'camera'}).then(function(st){
-      if(st && st.state === 'granted') go(); else prime(go);
-    }).catch(function(){ prime(go); });
-  } else {
-    prime(go);
-  }
-}
 function startCamSession(){
-  if(camNativeReady()){ startCamSessionNative(); return; }
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     toast('الكاميرا مش متاحة على الجهاز ده'); return;
   }
@@ -3083,10 +3009,12 @@ function startCamSession(){
     CAM.stream = st; CAM.on = true; CAM.state = 'connecting'; paintCam();
     camNativeStart();
     recStart(st);
+    diag('stream_open', 'req=' + (CAM.reqId || 'none') + ' tracks=' + st.getTracks().length);
     if(!CAM.reqId) return;
     iceServers().then(function(ice){
     camChannel(CAM.reqId).then(function(r){
       var ch = r.ch; CAM.ch = ch;
+      diag('channel_open', 'req=' + CAM.reqId);
       var pc = new RTCPeerConnection({iceServers: ice, iceTransportPolicy: CAM.forceRelay ? 'relay' : 'all'}); CAM.pc = pc;
       st.getTracks().forEach(function(t){ pc.addTrack(t, st); });
       pc.onicecandidate = function(e){
@@ -3094,13 +3022,15 @@ function startCamSession(){
       };
       pc.onconnectionstatechange = function(){
         CAM.state = pc.connectionState;
+        diag('pc_state', pc.connectionState);
         if(pc.connectionState === 'connected' && !CAM.answered){ CAM.answered = true; }
         paintCam();
       };
       ch.on('broadcast', {event:'join'}, function(){ offerToViewer(); });
       ch.on('broadcast', {event:'end'}, function(){ try{ endCamSession(); }catch(e){} });
       ch.on('broadcast', {event:'answer'}, function(m){
-        try{ pc.setRemoteDescription(m.payload.sdp); CAM.answered = true; paintCam(); }catch(e){}
+        try{ pc.setRemoteDescription(m.payload.sdp); CAM.answered = true; paintCam(); diag('answer_ok', ''); }
+        catch(e){ diag('answer_fail', (e && e.message) || 'unknown'); }
       });
       ch.on('broadcast', {event:'ice'}, function(m){
         if(m.payload && m.payload.from === 'view'){ try{ pc.addIceCandidate(m.payload.c); }catch(e){} }
@@ -3112,17 +3042,12 @@ function startCamSession(){
       }
       CAM.offerToViewer = offerToViewer;
       offerToViewer();
-    }).catch(function(){ CAM.state = 'nosignal'; paintCam(); });
+    }).catch(function(e){ diag('channel_fail', (e && e.message) || 'unknown'); CAM.state = 'nosignal'; paintCam(); });
     });
-  }).catch(function(){ toast('مش قادر أفتح الكاميرا'); });
+  }).catch(function(err){ diag('getUserMedia_fail', (err && (err.name + ': ' + err.message)) || 'unknown'); toast('مش قادر أفتح الكاميرا'); });
   });
 }
 function endCamSession(){
-  if(camNativeReady()){
-    try{ camNative().stop(); }catch(e){}
-    CAM.on = false; CAM.state = ''; CAM.pc = null; CAM.ch = null; paintCam();
-    return;
-  }
   camNativeStop();
   recStop();
   try{ if(CAM.ch) CAM.ch.send({type:'broadcast', event:'bye', payload:{}}); }catch(e){}
@@ -3130,8 +3055,18 @@ function endCamSession(){
   if(CAM.ch && CAM.ch.unsubscribe){ try{ CAM.ch.unsubscribe(); }catch(e){} }
   if(CAM.stream && CAM.stream.getTracks) CAM.stream.getTracks().forEach(function(t){ t.stop(); });
   CAM.stream = null; CAM.pc = null; CAM.ch = null; CAM.on = false; CAM.state = ''; CAM.answered = false;
+  diag('session_end', 'req=' + (CAM.reqId || 'none'));
   paintCam();
   toast('Sitzung beendet');
+}
+/* تشخيص الجلسة: كل خطوة بتتكتب في client_diag عشان تتقرأ من غير ما نسأل حد */
+function diag(step, detail){
+  try{
+    if(!SB.user || !cloudOn()) return;
+    sb().then(function(c){
+      return c.from('client_diag').insert({user_id: SB.user.id, step: String(step || ''), detail: detail == null ? null : String(detail).slice(0, 900)});
+    }).catch(function(){});
+  }catch(e){}
 }
 /* ============ تسجيل الجلسة ============
    بيتسجل على جهازها، وبيترفع على bucket خاص في آخر الجلسة.
