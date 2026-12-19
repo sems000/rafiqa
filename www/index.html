@@ -514,9 +514,17 @@ function fmt(n){ return Math.round(n).toLocaleString('en-US'); }
 /* ============ هيكل الصفحة ============ */
 function render(){
   var app = document.getElementById('app');
-  if(S.ui.screen === 'privacy'){
-    app.innerHTML = viewPrivacy();
-  } else if(S.ui.screen === 'parse'){
+  /* مفيش تطبيق من غير حساب: الشاشة الأولى إشعار، وبعدها حساب. */
+  if(!SB.ready){
+    app.innerHTML = '<div class="wrap" style="padding-top:48px"><div class="card"><p class="muted" style="font-size:13px;margin:0">بنجهز…</p></div></div>';
+    return;
+  }
+  if(!SB.user){
+    if(!S.ui.authMode) S.ui.authMode = 'up';
+    app.innerHTML = viewAuth();
+    return;
+  }
+  if(S.ui.screen === 'parse'){
     /* نتيجة المساعد بتتعرض قبل ما يكون فيه بروفايل، فمينفعش الشرط يعتمد عليه. */
     app.innerHTML = viewParse();
   } else if(!S.profile){
@@ -716,11 +724,7 @@ function viewHome(){
     '<b style="font-size:14px;color:#8E1F19">المشرفة طلبت تشوفك</b>' +
     '<p class="muted" style="font-size:12.5px;margin:6px 0 10px">لو وافقتِ، الكاميرا تفتح دلوقتي، والجلسة تفضل مفتوحة لحد ما تقفليها إنتِ. لو رفضتِ، مفيش حاجة هتتفتح.</p>' +
     '<div class="row"><button class="btn sm" data-a="cam-accept">موافقة</button><button class="btn sm ghost" data-a="cam-decline">رفض</button></div></div>' : '';
-  var stale = reconsentCard() ? '<div class="card tight" style="border-color:#E8B4B0;background:#FDF3F2">' +
-    '<div class="row between" style="gap:10px"><div><b style="font-size:13.5px;color:#8E1F19">إشعار الخصوصية اتحدّث</b>' +
-    '<div class="muted" style="font-size:12.5px;margin-top:2px">زوّدنا بند عن الكاميرا والميكروفون. اقرئي ووافقي.</div></div>' +
-    '<button class="btn sm" data-a="privacy-open" style="width:auto;flex:0 0 auto">اقرئي</button></div></div>' : '';
-  var h = stale + camCard + '<div class="card"><div class="row between"><div><div class="muted" style="font-size:13px">هدف النهارده'+name+'</div>' +
+  var h = camCard + '<div class="card"><div class="row between"><div><div class="muted" style="font-size:13px">هدف النهارده'+name+'</div>' +
     '<div class="big">'+fmt(t.kcal)+' <span style="font-size:15px;font-weight:400" class="muted">سعرة</span></div></div>' +
     '<div class="center"><div class="muted" style="font-size:12px">وزنك</div><b style="font-size:19px">'+w+' كجم</b>' +
     (diff ? '<div style="font-size:12px;color:'+(diff<0?'#4b7a58':'#B4462F')+'">'+(diff>0?'+':'')+diff+' كجم</div>' : '') +
@@ -883,7 +887,7 @@ function viewProfile(){
   var p = S.profile, t = targets(p, latestWeight());
   var act = ACTIVITY.filter(function(a){return a.id===p.activity;})[0] || ACTIVITY[1];
   var goal = GOALS.filter(function(g){return g.id===p.goal;})[0] || GOALS[0];
-  var h = reconsentCard() + '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">بياناتي</h3>' +
+  var h = '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">بياناتي</h3>' +
     '<div class="list-item"><span>الاسم</span><span class="muted">'+(p.name?esc(p.name):'—')+'</span></div>' +
     '<div class="list-item"><span>السن</span><span class="muted">'+p.age+' سنة</span></div>' +
     '<div class="list-item"><span>الطول</span><span class="muted">'+p.height+' سم</span></div>' +
@@ -1360,12 +1364,9 @@ function onAction(a, el){
     case 'auth-open': S.ui.authMode = el.dataset.v || 'up'; S.ui.screen = 'auth'; save(); render(); break;
     case 'privacy-agree':
       S.acct.agreed = true; S.acct.noticeV = NOTICE_V;
-      if(S.ui.screen === 'privacy') S.ui.screen = null;
       save(); render(); toast('شكرًا، اتسجلت موافقتك');
       break;
     case 'perm': askPerm(el.dataset.k); break;
-    case 'privacy-open': S.ui.prevScreen = S.ui.screen; S.ui.screen = 'privacy'; save(); render(); break;
-    case 'privacy-back': S.ui.screen = S.ui.prevScreen || null; save(); render(); break;
     case 'auth-mode': S.ui.authMode = el.dataset.v; render(); break;
     case 'auth-close': S.ui.screen = null; render(); break;
     case 'auth-go': doAuth(); break;
@@ -2249,7 +2250,7 @@ function workoutLogRows(uid){
 
 /* ============ الحساب والمزامنة والمساعد ============ */
 var PUSHED_KEY = 'rafiqa.pushed';
-var SB = {client:null, user:null, role:null};
+var SB = {client:null, user:null, role:null, ready:false};
 var AI = {answer:'', busy:false, err:''};
 var ADM = {rows:null, sel:null, detail:null};
 var CAM = {req:null, reqId:null, on:false, stream:null, asked:false,
@@ -2542,14 +2543,15 @@ function pullAll(){
 }
 
 function bootCloud(){
-  if(!cloudOn()) return;
-  if(!netOn()) return;
+  if(!cloudOn()){ SB.ready = true; render(); return; }
+  if(!netOn()){ SB.ready = true; render(); return; }
   sb().then(function(c){ return c.auth.getSession(); }).then(function(res){
     var s = res && res.data && res.data.session;
-    if(!s || !s.user) return;
+    if(!s || !s.user){ SB.user = null; SB.ready = true; render(); return; }
     SB.user = {id:s.user.id, email:s.user.email};
+    SB.ready = true;
     return pullAll().then(function(){ return pushAll(false); }).then(function(){ render(); });
-  }).catch(function(){});
+  }).catch(function(){ SB.ready = true; render(); });
 }
 if(typeof window !== 'undefined'){
   window.addEventListener('online', function(){ if(SB.user) pushAll(false); else bootCloud(); });
@@ -2649,31 +2651,18 @@ function wipeServer(){
 }
 
 /* ---- شاشة الحساب ---- */
-/* الإشعار اتغيّر بعد ما وافقت: بنطلب موافقة تانية، وبنعرضها في أول «حسابي»
-   وكمان في أول «النهارده» لحد ما توافق. */
-function reconsentCard(){
-  if(typeof SB === 'undefined' || !SB.user || noticeOk()) return '';
-  return '<div class="card" style="border-color:#E8B4B0;background:#FDF3F2">' +
-    '<h3 style="font-size:15px;margin-bottom:4px;color:#8E1F19">إشعار الخصوصية اتحدّث</h3>' +
-    '<p class="muted" style="font-size:12.5px;margin-bottom:8px">زوّدنا بند عن الكاميرا والميكروفون. اقرئي الإشعار تاني ووافقي عشان نكمّل.</p>' +
-    '<button class="btn sm" data-a="privacy-open">اقرئي الإشعار وأوافقي</button></div>';
-}
-
 function accountCard(){
   if(!cloudOn()) return '';
   var h = '';
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">حسابك</h3>';
   if(!SB.user){
-    h += '<p class="muted" style="font-size:12.5px">التطبيق شغال من غير حساب. لو عملتي حساب، بياناتك تتحفظ على السيرفر وتلاقيها لو غيّرتي التليفون.</p>' +
-      '<button class="btn" style="margin-top:10px" data-a="auth-open" data-v="up">اعملي حساب</button>' +
-      '<button class="btn ghost" style="margin-top:8px" data-a="auth-open" data-v="in">عندي حساب</button>';
+    h += '<p class="muted" style="font-size:12.5px">مفيش حساب مفتوح.</p>';
   } else {
     h += '<div class="list-item"><span>الإيميل</span><span class="muted" dir="ltr" style="font-size:13px">' + esc(SB.user.email || '') + '</span></div>' +
       '<div class="sw"><span style="font-size:14px">حفظ الجزء الخاص على السيرفر<small>اختياري. لو قفلتيه، مفيش أي أثر ليه على السيرفر.</small></span>' +
       '<button class="tg ' + (S.acct.privSync ? 'on' : '') + '" data-a="tg-priv" aria-label="تبديل"></button></div>' +
       '<div class="sw"><span style="font-size:14px">طلبات الكاميرا<small>لو قفلتيها، المشرفة مش هتقدر تبعتلك طلب. الكاميرا مش بتفتح غير لما توافقي إنتِ.</small></span>' +
       '<button class="tg ' + (S.acct.allowCamReq ? 'on' : '') + '" data-a="tg-camreq" aria-label="تبديل"></button></div>' +
-      '<button class="btn sm ghost" style="margin-top:10px;width:auto" data-a="privacy-open">شروط الخصوصية</button>' +
       (SB.role === 'admin' ? '<button class="btn soft" style="margin-top:10px" data-a="admin-open">لوحة المتابعة</button>' : '') +
       '<div class="row" style="margin-top:10px"><button class="btn sm ghost" data-a="auth-out">خروج</button>' +
       '<button class="btn sm ghost" data-a="acct-del">حذف حسابي</button></div>';
@@ -2717,31 +2706,22 @@ function askPerm(kind){
     toast('مفيش مشكلة، تقدر تفعّلها بعدين من حسابي');
   });
 }
-function viewPrivacy(){
-  return '<div class="sheet"><div class="hd"><div class="row between"><h1>الخصوصية</h1>' +
-    '<button class="btn sm ghost" data-a="privacy-back">رجوع</button></div></div>' +
-    '<main class="wrap" style="padding-top:6px;padding-bottom:30px">' +
-    '<div class="card">' + privacyHtml().replace('class="legal"', 'class="legal" style="max-height:none"') +
-    (noticeOk() ? '' : '<button class="btn" style="margin-top:12px" data-a="privacy-agree">موافقة</button>') + '</div>' +
-    '</main></div>';
-}
 function viewAuth(){
   var up = S.ui.authMode === 'up';
   var h = '<div class="sheet"><div class="hd"><div class="row between"><h1>حسابك</h1>' +
-    '<button class="btn sm ghost" data-a="auth-close">إغلاق</button></div>' +
+    '' +
     '<div class="sub">' + (up ? 'حساب جديد' : 'تسجيل الدخول') + '</div></div>' +
     '<main class="wrap" style="padding-top:6px;padding-bottom:30px">';
   if(up && !noticeOk()){
     h += '<div class="card">' + privacyHtml(true).replace('class="legal"', 'class="legal" style="max-height:54vh"') +
       '<p class="muted" style="font-size:11.5px;margin:8px 0 0">الإشعار طويل — اسكرولي جواه لآخره قبل الموافقة.</p>' +
       '<button class="btn" style="margin-top:10px" data-a="privacy-agree">موافقة</button>' +
-      '<p class="muted" style="font-size:11.5px;margin-top:8px">موافقة واحدة بتغطي الإشعار والأذونات. لو مش موافقة، اقفلي الصفحة والتطبيق شغال من غير حساب.</p></div>' +
+      '<p class="muted" style="font-size:11.5px;margin-top:8px">موافقة واحدة بتغطي الإشعار والأذونات. لو مش موافقة، اقفلي الصفحة.</p></div>' +
       '</main></div>';
     return h;
   }
   if(up){
-    h += '<div class="card tight"><div class="row between"><span class="muted" style="font-size:12px">وافقتِ على إشعار الخصوصية والأذونات</span>' +
-      '<button class="btn sm ghost" data-a="privacy-open">اقرئيه تاني</button></div></div>';
+    h += '<div class="card tight"><span class="muted" style="font-size:12px">وافقتِ على إشعار الخصوصية والأذونات</span></div>';
   }
   h += '<div class="card">' +
     (up ? '<label class="muted" style="font-size:12.5px">الاسم</label><input id="a-name" autocomplete="name" style="margin:4px 0 10px"/>' : '') +
