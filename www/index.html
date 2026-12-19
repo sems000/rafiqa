@@ -1760,6 +1760,7 @@ function onAction(a, el){
     case 'auth-out': doSignOut(); break;
     case 'tg-admin':
       S.acct.allowAdminView = !S.acct.allowAdminView; save(); pushConsent(); render(); break;
+    case 'role-refresh': ROLE_TRIES = 0; loadMyRole(); render(); break;
     case 'admin-open': openAdmin(); break;
     case 'admin-back': S.ui.screen = 'profile'; S.ui.tab = 'profile'; save(); render(); break;
     case 'adm-open': openAdminUser(el.dataset.id); break;
@@ -2943,6 +2944,25 @@ function mergeServer(res){
   }
 }
 
+var ROLE_TRIES = 0;
+/* دور الحساب بيتقرا لوحده، مش جوه المزامنة: لو أي استعلام في المزامنة وقع،
+   صاحب التطبيق لازم يشوف «لوحة المتابعة» برضه. */
+function loadMyRole(){
+  if(!SB.user || !cloudOn()) return;
+  sb().then(function(c){
+    return c.from('profiles').select('role,allow_admin_view').eq('id', SB.user.id).maybeSingle();
+  }).then(function(r){
+    if(r && r.data){
+      SB.role = r.data.role || 'user';
+      S.acct.allowAdminView = r.data.allow_admin_view !== false;
+      render();
+    } else if(ROLE_TRIES < 4){
+      ROLE_TRIES++; setTimeout(loadMyRole, 1200);
+    }
+  }).catch(function(){
+    if(ROLE_TRIES < 4){ ROLE_TRIES++; setTimeout(loadMyRole, 1500); }
+  });
+}
 function pullAll(){
   if(!cloudOn() || !SB.user || !netOn()) return Promise.resolve(false);
   return sb().then(function(c){
@@ -2983,6 +3003,7 @@ function bootCloud(){
       });
     }catch(e){}
     logAppOpen();
+    loadMyRole();
     pullCfg();
     setTimeout(recFlushQueue, 3000);
     return pullAll().then(function(){ pullCfg(); return pushAll(false); }).then(function(){ render(); });
@@ -3016,6 +3037,7 @@ function doAuth(){
     });
   }).then(function(){
     S.ui.screen = null; S.ui.tab = 'home'; save();
+    loadMyRole();
     return pullCfg().then(function(){ return pullAll(); }).then(function(){ return pushAll(false); });
   }).then(function(){ render(); toast('تمام، حسابك شغال'); })
   .catch(function(e){
@@ -3066,13 +3088,15 @@ function clearPrivateServer(){
 /* ---- شاشة الحساب ---- */
 function accountCard(){
   if(!cloudOn()) return '';
+  if(SB.user && !SB.role && !ADM.roleAsk){ ADM.roleAsk = 1; setTimeout(function(){ ADM.roleAsk = 0; loadMyRole(); }, 0); }
   var h = '';
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">حسابك</h3>';
   if(!SB.user){
     h += '<p class="muted" style="font-size:12.5px">مفيش حساب مفتوح.</p>';
   } else {
     h += '<div class="list-item"><span>الإيميل</span><span class="muted" dir="ltr" style="font-size:13px">' + esc(SB.user.email || '') + '</span></div>' +
-      (SB.role === 'admin' ? '<button class="btn soft" style="margin-top:10px" data-a="admin-open">لوحة المتابعة</button>' : '') +
+      (SB.role === 'admin' ? '<button class="btn soft" style="margin-top:10px" data-a="admin-open">لوحة المتابعة</button>'
+        : (SB.role ? '' : '<button class="btn sm ghost" style="margin-top:10px" data-a="role-refresh">تحديث بيانات الحساب</button>')) +
       '<div class="row" style="margin-top:10px"><button class="btn sm ghost" data-a="auth-out">خروج</button></div>';
   }
   h += '</div>';
