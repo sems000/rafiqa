@@ -566,6 +566,8 @@ function render(){
     app.innerHTML = viewBlock();
   } else if(S.ui.screen === 'hidden'){
     app.innerHTML = viewHidden();
+  } else if(S.ui.screen === 'feel'){
+    app.innerHTML = viewFeel();
   } else if(S.ui.screen === 'journal'){
     app.innerHTML = viewJournal();
     setTimeout(jrnScroll, 60);
@@ -784,6 +786,9 @@ function viewHome(){
       return '<button data-a="water" data-i="'+i+'" class="'+(i<cups?'on':'')+'" aria-label="كوب مية"><svg viewBox="0 0 24 24" width="18" height="18" fill="'+(i<cups?'#8FBEE8':'none')+'" stroke="#8FBEE8" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.5s6 6.4 6 10.4a6 6 0 0 1-12 0c0-4 6-10.4 6-10.4Z"/></svg></button>';
     }).join('') + '</div></div>';
 
+  h += '<div class="card"><div class="row between"><div><div style="font-size:15px;font-weight:700">حاسة بإيه؟</div>' +
+      '<div class="muted" style="font-size:12px;margin-top:2px">اكتبي إحساسك ونشوف الاحتمالات الشائعة</div></div>' +
+      '<button class="btn sm" data-a="feel-open">افتحي</button></div></div>';
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">أكل النهارده</h3>' +
     today.meals.map(function(m){
       var tt = mealTotals(m);
@@ -978,6 +983,105 @@ function viewProfile(){
 
   h += '<div class="hidden-tiny" id="ver">الإصدار 2.1 · 2026-12-19</div>';
   return h;
+}
+
+/* ============ حاسة بإيه؟ ============ */
+var FEEL_WHERE = [{k:'belly', l:'البطن'}, {k:'hips', l:'الأرداف'}, {k:'face', l:'الوش'}, {k:'arms', l:'الدراعات'}, {k:'all', l:'كل الجسم'}];
+var FEEL_FLAGS = [{k:'tired', l:'تعب وإجهاد'}, {k:'periods', l:'دورة مش منتظمة'}, {k:'hair', l:'تساقط شعر'},
+  {k:'cravings', l:'شهية وحلويات'}, {k:'bloat', l:'انتفاخ'}, {k:'sleep', l:'نوم متلخبط'}, {k:'stress', l:'توتر وضغط'}];
+function feelState(){
+  if(!S.ui.feel) S.ui.feel = {text:'', where:[], flags:[], busy:false, res:null, err:''};
+  return S.ui.feel;
+}
+function viewFeel(){
+  var f = feelState();
+  var h = '<div class="sheet"><div class="hd"><div class="row between"><h1>حاسة بإيه؟</h1>' +
+    '<button class="btn sm ghost" data-a="feel-back">رجوع</button></div>' +
+    '<div class="sub">احتمالات شائعة، مش تشخيص</div></div><main class="wrap" style="padding-bottom:40px">';
+
+  if(f.res){
+    var r = f.res;
+    if(r.urgent){
+      h += '<div class="card" style="border-color:#E7B4B4;background:#FDF4F4">' +
+        '<h2 style="font-size:17px;margin-bottom:6px">شوفي دكتور دلوقتي</h2>' +
+        '<p style="font-size:13.5px;line-height:1.9">' + esc(r.urgent_reason || 'اللي وصفته محتاج طبيب بسرعة.') + '</p>' +
+        '<p class="muted" style="font-size:12px;margin-top:8px">ده مش تشخيص. الخطوة الصح إنك تتكلمي مع دكتور، ومتستنيش.</p></div>';
+    } else {
+      h += '<div class="card"><p style="font-size:13.5px;line-height:1.9">' + esc(r.body || '') + '</p></div>';
+      if((r.causes || []).length){
+        h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">من الاحتمالات الشائعة</h3>' +
+          r.causes.map(function(x){ return '<div class="list-item" style="display:block"><span style="font-size:13px;line-height:1.8">' + esc(x) + '</span></div>'; }).join('') + '</div>';
+      }
+      if((r.tests || []).length){
+        h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">تحاليل عادةً بتتطلب</h3>' +
+          '<p class="muted" style="font-size:12px;margin-bottom:6px">دي حاجات تسألي الدكتور عنها، مش طلب مننا.</p>' +
+          r.tests.map(function(x){ return '<div class="list-item"><span style="font-size:13px">' + esc(x) + '</span></div>'; }).join('') + '</div>';
+      }
+    }
+    if((r.ask || []).length){
+      h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">تسألي مين</h3>' +
+        r.ask.map(function(x){ return '<div class="list-item"><span style="font-size:13px">' + esc(x) + '</span></div>'; }).join('') + '</div>';
+    }
+    if((r.steps || []).length){
+      h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">خطوات معقولة دلوقتي</h3>' +
+        r.steps.map(function(x){ return '<div class="list-item" style="display:block"><span style="font-size:13px;line-height:1.8">' + esc(x) + '</span></div>'; }).join('') + '</div>';
+    }
+    h += '<button class="btn ghost" style="margin-top:10px" data-a="feel-again">أكتب تاني</button>';
+    h += '</main></div>';
+    return h;
+  }
+
+  h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">اكتبي إحساسك</h3>' +
+    '<textarea id="feel-in" rows="3" placeholder="مثال: وزني بيزيد في بطني، وشعري بيقع، وبحس بتعب على طول">' + esc(f.text || '') + '</textarea>' +
+    '<p class="muted" style="font-size:11.5px;margin-top:6px">كلامك بيتبعت لمساعد ذكاء اصطناعي عشان يشرح الاحتمالات الشائعة. مش تشخيص، ومش بديل عن دكتور.</p></div>';
+
+  h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">الوزن بيزيد فين؟</h3><div class="chips">' +
+    FEEL_WHERE.map(function(w){
+      return '<button class="chip ' + (f.where.indexOf(w.k) >= 0 ? 'on' : '') + '" data-a="feel-where" data-v="' + w.k + '">' + w.l + '</button>';
+    }).join('') + '</div></div>';
+
+  h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">فيه حاجة تانية؟</h3><div class="chips">' +
+    FEEL_FLAGS.map(function(x){
+      return '<button class="chip ' + (f.flags.indexOf(x.k) >= 0 ? 'on' : '') + '" data-a="feel-flag" data-v="' + x.k + '">' + x.l + '</button>';
+    }).join('') + '</div></div>';
+
+  if(f.err) h += '<p class="muted" style="font-size:12.5px;color:#B04A4A">' + esc(f.err) + '</p>';
+  h += '<button class="btn" style="margin-top:10px" data-a="feel-go">' + (f.busy ? 'بفكر معاكي…' : 'شوفي الاحتمالات') + '</button>';
+  h += '<p class="muted" style="font-size:11px;margin-top:8px">لو فيه ألم شديد أو نزيف أو إغماء، متستنيش التحليل — كلمي دكتور على طول.</p>';
+  h += '</main></div>';
+  return h;
+}
+function feelSyncText(f){
+  var box = document.getElementById('feel-in');
+  if(box) f.text = String(box.value || '');
+  return f;
+}
+function feelGo(){
+  var f = feelState();
+  feelSyncText(f);
+  var txt = String(f.text || '').trim();
+  if(txt.length < 12){ f.err = 'اكتبي شوية تفاصيل أكتر عشان نقدر نساعد.'; render(); return; }
+  if(!SB.user){ toast('الخاصية دي محتاجة حساب'); return; }
+  f.busy = true; f.err = ''; render();
+  sb().then(function(c){
+    return c.functions.invoke('ai', {body:{mode:'feel', context:{
+      feels: txt,
+      where: f.where,
+      flags: f.flags,
+      profile: {age: S.profile && S.profile.age, weight: latestWeight(), height: S.profile && S.profile.height,
+        goal: S.profile && S.profile.goal, allergies: (S.profile && S.profile.allergies) || []}
+    }}});
+  }).then(function(r){
+    var d = r && r.data;
+    if(!d || !d.feel){ throw new Error('no answer'); }
+    f.res = d.feel; f.busy = false; save(); render();
+    return sb().then(function(c){
+      return c.from('feel_checks').insert({user_id: SB.user.id, feels: txt,
+        where_places: f.where, flags: f.flags, urgent: !!d.feel.urgent, body: String(d.feel.body || '').slice(0, 900)});
+    }).catch(function(){});
+  }).catch(function(){
+    f.busy = false; f.err = 'مش قادر أوصل للمساعد دلوقتي. جرّبي تاني بعد شوية.'; render();
+  });
 }
 
 /* ============ يومياتي: شات من غير ردود ============ */
@@ -1603,6 +1707,12 @@ function onAction(a, el){
     case 'parse-go': parseGo(); break;
     case 'parse-mic': startParseMic(); break;
     case 'parse-confirm': parseConfirm(); break;
+    case 'feel-open': S.ui.screen = 'feel'; save(); render(); break;
+    case 'feel-back': S.ui.screen = null; S.ui.tab = 'home'; save(); render(); break;
+    case 'feel-again': S.ui.feel = {text:'', where:[], flags:[], busy:false, res:null, err:''}; save(); render(); break;
+    case 'feel-where': (function(){ var f = feelState(); feelSyncText(f); var v = el ? el.getAttribute('data-v') : ''; if(!v) return; var i = f.where.indexOf(v); if(i >= 0) f.where.splice(i,1); else f.where.push(v); save(); render(); })(); break;
+    case 'feel-flag': (function(){ var f = feelState(); feelSyncText(f); var v = el ? el.getAttribute('data-v') : ''; if(!v) return; var i = f.flags.indexOf(v); if(i >= 0) f.flags.splice(i,1); else f.flags.push(v); save(); render(); })(); break;
+    case 'feel-go': feelGo(); break;
     case 'jrn-open': S.ui.screen = 'journal'; save(); render(); break;
     case 'jrn-back': S.ui.screen = null; S.ui.tab = 'profile'; save(); render(); break;
     case 'jrn-send': jrnSend(); break;
@@ -3705,14 +3815,16 @@ function openAdminUser(id){
       c.from('private_days').select('log_date,clean').eq('user_id', id).order('log_date', {ascending:false}).limit(30),
       c.from('journal_entries').select('log_date,body').eq('user_id', id).order('log_date', {ascending:false}).limit(20),
       c.from('admin_access_log').insert({admin_id: SB.user.id, viewed_user_id: id, action:'view_profile'}),
-      c.from('camera_requests').select('id,status,requested_at,responded_at').eq('user_id', id).order('requested_at', {ascending:false}).limit(1)
+      c.from('camera_requests').select('id,status,requested_at,responded_at').eq('user_id', id).order('requested_at', {ascending:false}).limit(1),
+      c.from('feel_checks').select('at,feels,where_places,flags,urgent').eq('user_id', id).order('at', {ascending:false}).limit(10)
     ]);
   }).then(function(res){
     ADM.detail = {
       prof: res[0].data, health: res[1].data, weights: res[2].data || [],
       meas: res[3].data || [], days: res[4].data || [], wlogs: res[5].data || [],
       priv: res[6].data, pdays: res[7].data || [], journal: res[8].data || [],
-      cam: res[10] ? (res[10].data || []) : []
+      cam: res[10] ? (res[10].data || []) : [],
+      feels: res[11] ? (res[11].data || []) : []
     };
     render();
     loadAdminLog();
@@ -3974,6 +4086,21 @@ function viewAdmin(){
         (d.journal.length ? '<div class="muted" style="font-size:12px;margin-top:4px">' + d.journal.slice(0,3).map(function(x){
           return esc(x.log_date) + ' — ' + esc(String(x.body || '').slice(0, 90)) + (String(x.body || '').length > 90 ? '…' : '');
         }).join('<br>') + '</div>' : '') +
+        (function(){
+          var f = d.feels || [];
+          var WH = {belly:'بطن', hips:'أرداف', face:'وش', arms:'دراعات', all:'كل الجسم'};
+          var FL = {tired:'تعب', periods:'دورة', hair:'شعر', cravings:'شهية', bloat:'انتفاخ', sleep:'نوم', stress:'توتر'};
+          var line = function(x){
+            var w = (x.where_places || []).map(function(k){ return WH[k] || k; }).join('، ');
+            var fl = (x.flags || []).map(function(k){ return FL[k] || k; }).join('، ');
+            return '<div class="list-item" style="display:block"><div class="muted" dir="ltr" style="font-size:11px;text-align:left">' +
+              esc(localDT(x.at)) + (x.urgent ? ' · URGENT' : '') + '</div>' +
+              '<div style="font-size:12.5px;margin-top:2px">' + esc(String(x.feels || '').slice(0, 120)) + '</div>' +
+              ((w || fl) ? '<div class="muted" style="font-size:11px">' + esc([w, fl].filter(Boolean).join(' · ')) + '</div>' : '') + '</div>';
+          };
+          return '<div class="list-item" style="margin-top:12px"><span>حاسة بإيه</span><span class="badge' + (f.length ? '' : ' off') + '">' + f.length + '</span></div>' +
+            (f.length ? f.slice(0, 5).map(line).join('') : '');
+        })() +
         '<div class="list-item" style="margin-top:12px"><span>الجزء الخاص</span><span class="badge' + (d.priv ? '' : ' off') + '">' + (d.priv ? 'مشترك' : 'مش ظاهر') + '</span></div>';
       if(d.priv){
         h += '<div class="list-item"><span>من إمتى</span><span class="muted">' + esc(d.priv.since_when || '—') + '</span></div>' +
