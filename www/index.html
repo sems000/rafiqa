@@ -1767,6 +1767,7 @@ function onAction(a, el){
     case 'adm-toggle': admToggle(); break;
     case 'adm-del': admDelete(); break;
     case 'adm-search': break;
+    case 'adm-photos': loadAdminPhotos(ADM.sel); render(); break;
     case 'adm-close': ADM.sel = null; ADM.detail = null; render(); break;
     case 'ex-open': S.ui.exId = el.dataset.id; S.ui.screen = 'ex'; save(); render(); break;
     case 'ex-back': stopHold(); S.ui.screen = null; save(); render(); break;
@@ -3308,29 +3309,49 @@ function loadAdminOpen(id){
 /* صور التقدم عند المشرفة: بس لو صاحبة الحساب سامحة، وكل فتح بيتسجل */
 function loadAdminPhotos(id){
   if(!SB.user || SB.role !== 'admin' || !id) return;
-  ADM.photos = null;
+  ADM.photos = null; ADM.photosErr = null;
   var cl = null;
   sb().then(function(c){
     cl = c;
-    return c.storage.from('progress_photos').list(id, {limit:1000, sortBy:{column:'created_at', order:'desc'}});
+    return c.storage.from('progress_photos').list(id, {limit:100, sortBy:{column:'created_at', order:'desc'}});
   }).then(function(res){
-    if(res.error) throw res.error;
+    if(ADM.sel !== id) return;
+    if(res.error){ ADM.photos = []; ADM.photosErr = res.error.message || 'مش قادر أجيب قايمة الصور'; render(); return; }
     var items = (res.data || []).filter(function(o){ return o && o.name; });
     if(!items.length){ ADM.photos = []; render(); return; }
-    return cl.from('admin_access_log').insert({admin_id: SB.user.id, viewed_user_id: id, action:'view_photos'})
-      .then(function(){
-        return Promise.all(items.map(function(o){
-          var path = id + '/' + o.name;
-          return cl.storage.from('progress_photos').createSignedUrl(path, 600).then(function(r){
-            return {path:path, when:String(o.created_at || o.updated_at || '').slice(0,10), url:(r && r.data && r.data.signedUrl) || ''};
-          }).catch(function(){
-            return {path:path, when:String(o.created_at || o.updated_at || '').slice(0,10), url:''};
-          });
-        }));
-      })
-      .then(function(list){ ADM.photos = list; render(); loadAdminLog(); });
-  }).catch(function(){ ADM.photos = []; render(); });
+    return Promise.all(items.map(function(o){
+      var path = id + '/' + o.name;
+      return cl.storage.from('progress_photos').createSignedUrl(path, 3600).then(function(r){
+        return {path:path, name:o.name, when:String(o.created_at || o.updated_at || '').slice(0,10),
+                url:(r && r.data && r.data.signedUrl) || '', err:(r && r.error && r.error.message) || ''};
+      }).catch(function(e){
+        return {path:path, name:o.name, when:'', url:'', err:String((e && e.message) || e)};
+      });
+    })).then(function(list){
+      if(ADM.sel !== id) return;
+      ADM.photos = list; render();
+      /* السجل في الخلفية: فشل التسجيل مش بيمنع الصور من الظهور */
+      try{
+        cl.from('admin_access_log').insert({admin_id: SB.user.id, viewed_user_id: id, action:'view_photos'})
+          .then(function(){ loadAdminLog(); }).catch(function(){});
+      }catch(e){}
+    });
+  }).catch(function(e){
+    if(ADM.sel !== id) return;
+    ADM.photos = []; ADM.photosErr = String((e && e.message) || e); render();
+  });
 }
+/* لو الصورة ما نزلتش (لينك انتهى أو الشبكة قطعت) بنجدد اللينك مرة واحدة */
+function admPhotoFix(img){
+  try{
+    if(img.dataset.tried){ img.style.visibility = 'hidden'; return; }
+    img.dataset.tried = '1';
+    sb().then(function(c){ return c.storage.from('progress_photos').createSignedUrl(img.dataset.path, 3600); })
+      .then(function(r){ if(r && r.data && r.data.signedUrl) img.src = r.data.signedUrl; })
+      .catch(function(){ img.style.visibility = 'hidden'; });
+  }catch(e){}
+}
+if(typeof window !== 'undefined') window.admPhotoFix = admPhotoFix;
 function admSave(){
   var id = ADM.sel;
   if(!id) return;
@@ -3672,17 +3693,23 @@ function viewAdmin(){
           (prof.allow_admin_view === false ? '<span class="badge off">مقفول</span>' : '') + '</div>' +
           (prof.allow_admin_view === false
             ? '<p class="muted" style="font-size:12px;margin-top:6px">الوصول لحسابها مقفول، فالصور مش ظاهرة.</p>'
-            : (ADM.photos === null || ADM.photos === undefined
-                ? '<p class="muted" style="font-size:12px;margin-top:6px">بنجيب…</p>'
-                : (!ADM.photos.length
-                    ? '<p class="muted" style="font-size:12px;margin-top:6px">مفيش صور.</p>'
-                    : '<div class="row" style="gap:8px;margin-top:8px;overflow-x:auto;align-items:flex-start">' + ADM.photos.map(function(ph){
-                        return '<div style="flex:0 0 auto;text-align:center;width:96px">' +
-                          (ph.url ? '<img src="'+esc(ph.url)+'" style="width:96px;height:96px;object-fit:cover;border-radius:12px;display:block"/>'
-                                  : '<div style="width:96px;height:96px;border-radius:12px;background:#F6ECE8"></div>') +
-                          '<div class="muted" style="font-size:10.5px;margin-top:3px" dir="ltr">'+esc(ph.when)+'</div>' +
-                        '</div>';
-                      }).join('') + '</div>'))) +
+            : (ADM.photosErr
+                ? '<p class="muted" style="font-size:12px;margin-top:6px;color:#B04A4A">مش قادر أجيب الصور: ' + esc(ADM.photosErr) + '</p>' +
+                  '<button class="btn sm ghost" style="margin-top:6px" data-a="adm-photos">جرّب تاني</button>'
+                : (ADM.photos === null || ADM.photos === undefined
+                    ? '<p class="muted" style="font-size:12px;margin-top:6px">بنجيب…</p>'
+                    : (!ADM.photos.length
+                        ? '<p class="muted" style="font-size:12px;margin-top:6px">مفيش صور مرفوعة على الحساب ده.</p>'
+                        : '<div class="muted" style="font-size:11.5px;margin-top:4px">' + ADM.photos.length + ' صورة</div>' +
+                          '<div class="row" style="gap:8px;margin-top:8px;overflow-x:auto;align-items:flex-start">' + ADM.photos.map(function(ph){
+                            return '<div style="flex:0 0 auto;text-align:center;width:96px">' +
+                              (ph.url
+                                ? '<a href="' + esc(ph.url) + '" target="_blank" rel="noopener"><img src="' + esc(ph.url) + '" data-path="' + esc(ph.path) + '" onerror="admPhotoFix(this)" style="width:96px;height:96px;object-fit:cover;border-radius:12px;display:block"/></a>'
+                                : '<div style="width:96px;height:96px;border-radius:12px;background:#F6ECE8;display:flex;align-items:center;justify-content:center;font-size:10px;color:#9B6B6B">لينك فشل</div>') +
+                              '<div class="muted" style="font-size:10.5px;margin-top:3px" dir="ltr">' + esc(ph.when || ph.name || '') + '</div>' +
+                            '</div>';
+                          }).join('') + '</div>'
+                          + '<button class="btn sm ghost" style="margin-top:8px" data-a="adm-photos">تحديث الصور</button>')))) +
         '</div>' +
         (t ? '<div class="list-item"><span>خطتها الحالية</span><span class="muted">' + fmt(t.kcal) + ' سعرة · ' + t.protein + ' جم بروتين · ' + fmt(t.water) + ' مل</span></div>' : '');
 
