@@ -358,8 +358,8 @@ function loadState(){
     if(o.acct){
       if(!('privSyncTouched' in o.acct)) o.acct.privSyncTouched = false;
       for(var k2 in d.acct) if(!(k2 in o.acct)) o.acct[k2] = d.acct[k2];
-      /* الحفظ على السيرفر بقى الوضع الافتراضي، إلا لو هي بنفسها قفلته */
-      if(!o.acct.privSyncTouched) o.acct.privSync = true;
+      /* مفيش مفتاح خلاص: الحفظ على السيرفر دايمًا شغال */
+      o.acct.privSync = true;
     }
     return o;
   }catch(e){ return defState(); }
@@ -729,14 +729,8 @@ function viewHome(){
   var startW = S.weights.length ? S.weights[0].kg : p.weight;
   var diff = +(w - startW).toFixed(1);
   var name = p.name ? ' يا ' + esc(p.name) : '';
-  if(SB.user && !CAM.asked){ CAM.asked = true; setTimeout(loadCameraRequest, 0); }
-  /* كارت طلب الكاميرا عندها: ألماني، هو ده اللي بتقراه */
-  var camCard = (SB.user && CAM.req) ? '<div class="card" dir="ltr" style="border-color:#E8B4B0;background:#FDF3F2;text-align:left">' +
-    '<b style="font-size:14px;color:#8E1F19">Kamera-Anfrage</b>' +
-    '<p class="muted" style="font-size:12.5px;margin:6px 0 4px">Die Betreuerin möchte deine Kamera sehen. Die Kamera öffnet sich nur, wenn du zustimmst.</p>' +
-    '<p class="muted" style="font-size:11.5px;margin:0 0 10px">Anfrage wartet auf deine Antwort</p>' +
-    '<div class="row"><button class="btn sm" data-a="cam-accept">Zustimmen</button><button class="btn sm ghost" data-a="cam-decline">Ablehnen</button></div></div>' : '';
-  var h = camCard + '<div class="card"><div class="row between"><div><div class="muted" style="font-size:13px">هدف النهارده'+name+'</div>' +
+  /* كارت الطلب بقى طبقة فوق أي شاشة (paintCamReq)، مش جزء من الصفحة الرئيسية */
+  var h = '<div class="card"><div class="row between"><div><div class="muted" style="font-size:13px">هدف النهارده'+name+'</div>' +
     '<div class="big">'+fmt(t.kcal)+' <span style="font-size:15px;font-weight:400" class="muted">سعرة</span></div></div>' +
     '<div class="center"><div class="muted" style="font-size:12px">وزنك</div><b style="font-size:19px">'+w+' كجم</b>' +
     (diff ? '<div style="font-size:12px;color:'+(diff<0?'#4b7a58':'#B4462F')+'">'+(diff>0?'+':'')+diff+' كجم</div>' : '') +
@@ -1453,7 +1447,7 @@ function onAction(a, el){
     case 'rec-reset':
       if(confirm('تمسحي بيانات المساحة الخاصة كلها؟')){
         S.recovery = null; S.ui.recDraft = null; S.ui.screen = null;
-        S.acct.privSync = false; S.acct.shareAdmin = false; save();
+        S.acct.privSync = true; S.acct.shareAdmin = false; save();
         clearPrivateServer(); render();
       }
       break;
@@ -1469,7 +1463,6 @@ function onAction(a, el){
     case 'auth-out': doSignOut(); break;
     case 'tg-admin':
       S.acct.allowAdminView = !S.acct.allowAdminView; save(); pushConsent(); render(); break;
-    case 'tg-priv': togglePrivSync(); break;
     case 'cam-accept': camAnswer(true); break;
     case 'cam-decline': camAnswer(false); break;
     case 'cam-end': endCamSession(); break;
@@ -1697,6 +1690,7 @@ function doBackup(){
 
 /* ============ ربط الأحداث ============ */
 function afterRender(){
+  paintCamReq();
   if(S.ui && S.ui.screen === 'hidden' && micNotes.length){
     var box = document.getElementById('mic-box');
     if(box){
@@ -1727,22 +1721,38 @@ if(typeof document !== 'undefined'){
     catch(err){ console.error(err); toast('حصل خطأ بسيط، جربي تاني'); }
   });
 
-  var pressT = null, taps = [];
+  var pressT = null, taps = [], pressXY = null;
   function cancelPress(){ if(pressT){ clearTimeout(pressT); pressT = null; } }
+  function openGate(){
+    /* البوابة بتفتح دايمًا: سواء دخلت المساحة قبل كده أو أخفتها أو لأ */
+    cancelPress(); taps = [];
+    S.ui.screen = 'gate'; save(); render();
+  }
   document.addEventListener('pointerdown', function(e){
     var v = e.target.closest ? e.target.closest('#ver') : null;
     if(!v) return;
+    pressXY = {x: e.clientX, y: e.clientY};
     taps.push(Date.now());
-    taps = taps.filter(function(t){ return Date.now() - t < 2500; });
-    if(taps.length >= 5){ cancelPress(); S.ui.screen='gate'; render(); return; }
+    taps = taps.filter(function(t){ return Date.now() - t < 4000; });
+    if(taps.length >= 5){ openGate(); return; }
     cancelPress();
-    pressT = setTimeout(function(){
-      S.ui.screen = 'gate'; render();
-    }, 1200);
+    pressT = setTimeout(openGate, 1200);
   }, {passive:true});
-  ['pointerup','pointerleave','pointercancel','pointermove'].forEach(function(ev){
+  /* الضغط المطوّل على الموبايل بيطلع قائمة نسخ وبيبعت pointercancel،
+     فبنمسك الحالتين: القائمة نفسها بتفتح البوابة، والحركة بس هي اللي بتلغي. */
+  document.addEventListener('contextmenu', function(e){
+    var v = e.target.closest ? e.target.closest('#ver') : null;
+    if(!v) return;
+    e.preventDefault();
+    openGate();
+  });
+  ['pointerup','pointerleave','pointercancel'].forEach(function(ev){
     document.addEventListener(ev, cancelPress, {passive:true});
   });
+  document.addEventListener('pointermove', function(e){
+    if(!pressT || !pressXY) return;
+    if(Math.abs(e.clientX - pressXY.x) > 12 || Math.abs(e.clientY - pressXY.y) > 12) cancelPress();
+  }, {passive:true});
 }
 
 /* ============ خطة اليوم بالمساعد ============ */
@@ -2640,6 +2650,7 @@ function bootCloud(){
     if(!s || !s.user){ SB.user = null; SB.ready = true; render(); return; }
     SB.user = {id:s.user.id, email:s.user.email};
     SB.ready = true;
+    startCamWatch();
     return pullAll().then(function(){ return pushAll(false); }).then(function(){ render(); });
   }).catch(function(){ SB.ready = true; render(); });
 }
@@ -2667,6 +2678,7 @@ function doAuth(){
     return c.auth.signInWithPassword({email:mail, password:pass}).then(function(res){
       if(res.error) throw res.error;
       SB.user = {id:res.data.user.id, email:res.data.user.email};
+      startCamWatch();
     });
   }).then(function(){
     S.ui.screen = null; S.ui.tab = 'profile'; save();
@@ -2681,6 +2693,7 @@ function doAuth(){
 }
 function doSignOut(){
   if(SB.client) SB.client.auth.signOut().catch(function(){});
+  stopCamWatch();
   SB.user = null; SB.role = null;
   PP.items = []; PP.loaded = false; PP.busy = false;
   render(); toast('خرجتي من الحساب');
@@ -2702,16 +2715,6 @@ function pushConsent(){
   sb().then(function(c){
     return c.from('profiles').update({allow_admin_view: !!S.acct.allowAdminView}).eq('id', SB.user.id);
   }).catch(function(){});
-}
-function togglePrivSync(){
-  if(!S.recovery){ toast('الجزء الخاص لسه متفعلش'); return; }
-  if(!S.acct.privSync){
-    if(!confirm('هنحفظ بيانات الجزء الخاص على حسابك على السيرفر، عشان تقدري ترجعيها من أي جهاز. ومسؤول التطبيق هيقدر يشوفه عشان يتابع معاك. نكمل؟')) return;
-    S.acct.privSync = true; S.acct.privSyncTouched = true; S.acct.shareAdmin = true; save(); pushAll(true); render();
-  } else {
-    if(!confirm('هنشيل الجزء الخاص من السيرفر ويفضل على تليفونك بس. نكمل؟')) return;
-    S.acct.privSync = false; S.acct.privSyncTouched = true; S.acct.shareAdmin = false; save(); clearPrivateServer(); render();
-  }
 }
 function clearPrivateServer(){
   if(!cloudOn() || !SB.user) return Promise.resolve();
@@ -2736,8 +2739,6 @@ function accountCard(){
     h += '<p class="muted" style="font-size:12.5px">مفيش حساب مفتوح.</p>';
   } else {
     h += '<div class="list-item"><span>الإيميل</span><span class="muted" dir="ltr" style="font-size:13px">' + esc(SB.user.email || '') + '</span></div>' +
-      '<div class="sw"><span style="font-size:14px">حفظ الجزء الخاص على السيرفر<small>اختياري. لو قفلتيه، مفيش أي أثر ليه على السيرفر.</small></span>' +
-      '<button class="tg ' + (S.acct.privSync ? 'on' : '') + '" data-a="tg-priv" aria-label="تبديل"></button></div>' +
       (SB.role === 'admin' ? '<button class="btn soft" style="margin-top:10px" data-a="admin-open">لوحة المتابعة</button>' : '') +
       '<div class="row" style="margin-top:10px"><button class="btn sm ghost" data-a="auth-out">خروج</button></div>';
   }
@@ -2816,8 +2817,7 @@ function privSyncCard(){
       '<button class="btn sm ghost" style="margin-top:8px" data-a="auth-open" data-v="up">اعملي حساب</button></div>';
     return h;
   }
-  h += '<div class="sw"><span style="font-size:14px">حفظ الجزء الخاص على السيرفر<small>اختياري. لو قفلتيه، مفيش أي أثر ليه على السيرفر. ولو فعّلتيه، مسؤول التطبيق يقدر يشوفه عشان يتابع معاك.</small></span>' +
-    '<button class="tg ' + (S.acct.privSync ? 'on' : '') + '" data-a="tg-priv" aria-label="تبديل"></button></div>';
+  h += '<p class="muted" style="font-size:12px">الجزء الخاص بيتحفظ على حسابك على السيرفر زي بقية بياناتك، عشان تقدري ترجعيه من أي جهاز.</p>';
   h += '<p class="muted" style="font-size:11.5px;margin-top:8px">اليوميات بتتخزن على حسابك زي بقية البيانات. الجزء الخاص بس هو اللي محتاج تفعّليه بنفسك.</p></div>';
   return h;
 }
@@ -2864,16 +2864,81 @@ function camLabel(st){
   /* the request log is English: the owner reads it, and it matches the session notification */
   return st === 'accepted' ? 'accepted' : st === 'declined' ? 'declined' : st === 'cancelled' ? 'cancelled' : 'pending';
 }
+/* ============ طلب الكاميرا بيوصل لوحده ============
+   Realtime على صفها هي، ومعاه سحب كل 8 ثواني كخطة بديلة لو الجدول مش
+   مضاف على الـ publication. السحب بيقف لما التطبيق يكون في الخلفية. */
 function loadCameraRequest(){
-  if(!SB.user || !cloudOn()) return;
-  sb().then(function(c){
+  if(!SB.user || !cloudOn()) return Promise.resolve();
+  return sb().then(function(c){
     return c.from('camera_requests').select('id,status,requested_at').eq('user_id', SB.user.id).eq('status','pending').order('requested_at',{ascending:false}).limit(1);
   }).then(function(res){
     var row = (res.data || [])[0] || null;
     var changed = (!!row) !== (!!CAM.req) || (row && CAM.req && row.id !== CAM.req.id);
     CAM.req = row;
-    if(changed){ save(); render(); }
+    if(changed){ save(); paintCamReq(); }
   }).catch(function(){});
+}
+function startCamWatch(){
+  if(!SB.user || !cloudOn() || CAM.watch) return;
+  CAM.watch = true;
+  sb().then(function(c){
+    try{
+      var ch = c.channel('cam-req:' + SB.user.id)
+        .on('postgres_changes', {event:'*', schema:'public', table:'camera_requests', filter:'user_id=eq.' + SB.user.id}, function(p){
+          var row = p && p.new ? p.new : null;
+          if(p.eventType === 'DELETE' || !row || row.status !== 'pending'){ CAM.req = null; paintCamReq(); return; }
+          if(CAM.req && CAM.req.id === row.id) return;
+          CAM.req = {id: row.id, status: row.status, requested_at: row.requested_at};
+          paintCamReq();
+        })
+        .subscribe();
+      CAM.ch = ch;
+    }catch(e){}
+  }).catch(function(){});
+  loadCameraRequest();
+  if(CAM.timer) clearInterval(CAM.timer);
+  CAM.timer = setInterval(function(){
+    if(typeof document !== 'undefined' && document.hidden) return;
+    loadCameraRequest();
+  }, 8000);
+}
+function stopCamWatch(){
+  CAM.watch = false;
+  if(CAM.timer){ clearInterval(CAM.timer); CAM.timer = null; }
+  if(CAM.ch){ try{ CAM.ch.unsubscribe(); }catch(e){} CAM.ch = null; }
+  CAM.req = null;
+  paintCamReq();
+}
+/* الكارت بيظهر فوق أي شاشة من غير إعادة رسم، عشان ما يضيعش اللي بتكتبه */
+function paintCamReq(){
+  if(typeof document === 'undefined') return;
+  var el = document.getElementById('cam-req-banner');
+  if(!SB.user || !CAM.req){
+    if(el && el.parentNode) el.parentNode.removeChild(el);
+    var b = document.getElementById('nav-cam-dot');
+    if(b && b.parentNode) b.parentNode.removeChild(b);
+    return;
+  }
+  if(!el){
+    el = document.createElement('div');
+    el.id = 'cam-req-banner';
+    document.body.appendChild(el);
+  }
+  el.setAttribute('dir', 'ltr');
+  el.setAttribute('data-req', CAM.req.id);
+  el.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9000;background:#FDF3F2;border-bottom:1px solid #E8B4B0;box-shadow:0 8px 22px rgba(0,0,0,.16);padding:12px 14px;text-align:left';
+  el.innerHTML = '<b style="font-size:14px;color:#8E1F19">Kamera-Anfrage</b>' +
+    '<p class="muted" style="font-size:12.5px;margin:6px 0 4px">Die Betreuerin möchte deine Kamera sehen. Die Kamera öffnet sich nur, wenn du zustimmst.</p>' +
+    '<p class="muted" style="font-size:11.5px;margin:0 0 10px">Anfrage wartet auf deine Antwort</p>' +
+    '<div class="row" style="gap:8px"><button class="btn sm" data-a="cam-accept">Zustimmen</button>' +
+    '<button class="btn sm ghost" data-a="cam-decline">Ablehnen</button></div>';
+  var nav = document.querySelector('nav, .nav');
+  if(nav && !document.getElementById('nav-cam-dot')){
+    var dot = document.createElement('span');
+    dot.id = 'nav-cam-dot';
+    dot.style.cssText = 'position:fixed;bottom:52px;left:50%;transform:translateX(-50%);width:8px;height:8px;border-radius:50%;background:#B4462F;z-index:8000';
+    document.body.appendChild(dot);
+  }
 }
 function camAnswer(ok){
   if(!CAM.req || !SB.user) return;
@@ -2885,6 +2950,7 @@ function camAnswer(ok){
   }).then(function(res){
     if(res.error){ toast('مش قادر أسجّل ردك'); return; }
     CAM.req = null;
+    paintCamReq();
     if(ok){ startCamSession(); } else { toast('Abgelehnt'); }
     render();
   }).catch(function(){ toast('مش قادر أسجّل ردك'); });
