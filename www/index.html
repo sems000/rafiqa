@@ -912,8 +912,7 @@ function viewProfile(){
     '<p class="muted" style="font-size:12.5px">' + (typeof SB !== 'undefined' && SB.user
       ? 'بياناتك محفوظة على حسابك، وفيه نسخة على التليفون عشان التطبيق يشتغل من غير نت.'
       : 'كل حاجة على التليفون ده بس. مفيش سيرفر ولا حساب، ومحدش بيشوفها.') + '</p>' +
-    '<div class="row" style="margin-top:10px"><button class="btn sm ghost" data-a="backup">نسخة احتياطية</button>' +
-    '<button class="btn sm ghost" data-a="reset">مسح كل البيانات</button></div></div>';
+    '<div class="row" style="margin-top:10px"><button class="btn sm ghost" data-a="backup">نسخة احتياطية</button></div></div>';
 
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">الأذونات</h3>' +
     permRow('cam', 'الكاميرا', 'لصور التقدم.') +
@@ -1424,13 +1423,6 @@ function onAction(a, el){
     case 'parse-goal': S.ui.parsed.goal = el.dataset.v; render(); break;
     case 'install': doInstall(); break;
     case 'backup': doBackup(); break;
-    case 'reset':
-      if(confirm('ده هيمسح كل بياناتك من التليفون. متأكدة؟')){
-        if(typeof SB !== 'undefined' && SB.user) wipeServer();
-        try{ localStorage.removeItem(LS_KEY); localStorage.removeItem(PUSHED_KEY); }catch(e){}
-        S = defState(); render(); toast('اتمسح');
-      }
-      break;
   }
 }
 
@@ -2634,22 +2626,6 @@ function clearPrivateServer(){
     lsSet(PUSHED_KEY, cache);
   }).catch(function(){});
 }
-function wipeServer(){
-  if(!cloudOn() || !SB.user) return Promise.resolve();
-  var u = SB.user.id;
-  return sb().then(function(c){
-    return Promise.all([
-      c.from('weight_logs').delete().eq('user_id', u),
-      c.from('measurements').delete().eq('user_id', u),
-      c.from('day_logs').delete().eq('user_id', u),
-      c.from('private_days').delete().eq('user_id', u),
-      c.from('private_profiles').delete().eq('user_id', u),
-      c.from('journal_entries').delete().eq('user_id', u),
-      c.from('health_profiles').delete().eq('user_id', u)
-    ]);
-  }).catch(function(){});
-}
-
 /* ---- شاشة الحساب ---- */
 function accountCard(){
   if(!cloudOn()) return '';
@@ -2731,7 +2707,6 @@ function viewAuth(){
     '<button class="btn ghost" style="margin-top:10px" data-a="auth-mode" data-v="' + (up ? 'in' : 'up') + '">' +
     (up ? 'عندي حساب بالفعل' : 'معنديش حساب') + '</button>' +
     (up ? '<p class="muted" style="font-size:12px;margin-top:10px">كلمة السر 6 حروف على الأقل.</p>' : '') + '</div>';
-  h += '<div class="card tight"><p class="muted" style="font-size:12.5px;margin:0">مش لازم حساب. التطبيق شغال من غيره، وكل حاجة بتتخزن على تليفونك.</p></div>';
   h += '</main></div>';
   return h;
 }
@@ -2788,7 +2763,8 @@ function loadAdminLog(){
 }
 /* ============ طلبات الكاميرا ============ */
 function camLabel(st){
-  return st === 'accepted' ? 'وافقت' : st === 'declined' ? 'رفضت' : st === 'cancelled' ? 'اتلغى' : 'مستني ردها';
+  /* the request log is English: the owner reads it, and it matches the session notification */
+  return st === 'accepted' ? 'accepted' : st === 'declined' ? 'declined' : st === 'cancelled' ? 'cancelled' : 'pending';
 }
 function setCamSetting(on){
   if(!SB.user){ S.acct.allowCamReq = on; save(); render(); return; }
@@ -2843,13 +2819,28 @@ function camChannel(id){
     });
   });
 }
+/* Android only: keeps the session alive when she leaves the app, through the camera foreground service.
+   In a browser there is no plugin and these calls do nothing. */
+function camNative(){
+  try{ return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CamSession) || null; }catch(e){ return null; }
+}
+function camNativeStart(){
+  var p = camNative(); if(!p || !p.start) return;
+  try{ p.start({startedAt: Date.now()}); }catch(e){}
+}
+function camNativeStop(){
+  var p = camNative(); if(!p || !p.stop) return;
+  try{ p.stop(); }catch(e){}
+}
 function startCamSession(){
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     toast('الكاميرا مش متاحة على الجهاز ده'); return;
   }
+  camNativeStart();
   CAM.reqId = CAM.reqId || (CAM.req && CAM.req.id) || null;
   navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}, audio:true}).then(function(st){
     CAM.stream = st; CAM.on = true; CAM.state = 'connecting'; paintCam();
+    camNativeStart();
     if(!CAM.reqId) return;
     iceServers().then(function(ice){
     camChannel(CAM.reqId).then(function(r){
@@ -2883,6 +2874,7 @@ function startCamSession(){
   }).catch(function(){ toast('مش قادر أفتح الكاميرا'); });
 }
 function endCamSession(){
+  camNativeStop();
   try{ if(CAM.ch) CAM.ch.send({type:'broadcast', event:'bye', payload:{}}); }catch(e){}
   if(CAM.pc){ try{ CAM.pc.close(); }catch(e){} }
   if(CAM.ch && CAM.ch.unsubscribe){ try{ CAM.ch.unsubscribe(); }catch(e){} }
@@ -3130,28 +3122,28 @@ function viewAdmin(){
           var last = (d.cam && d.cam[0]) || null;
           var pending = last && last.status === 'pending' ? last : null;
           return '<div class="card" style="margin-top:10px;border-color:#E9DCD5;background:#fff">' +
-            '<div class="row between"><b style="font-size:14px">طلب فتح كاميرا</b>' +
-            '<span class="badge' + (camOn ? '' : ' off') + '">' + (camOn ? 'مسموح' : 'مقفول') + '</span></div>' +
+            '<div class="row between"><b style="font-size:14px">Camera request</b>' +
+            '<span class="badge' + (camOn ? '' : ' off') + '">' + (camOn ? 'allowed' : 'off') + '</span></div>' +
             '<p class="muted" style="font-size:12px;margin-top:6px">' +
-            (camOn ? 'الطلب بيوصلها، والكاميرا مش بتفتح غير لما توافق بنفسها.' : 'هي قافلة طلبات الكاميرا من حسابها، فمينفعش يتبعت طلب.') + '</p>' +
-            (pending ? '<div class="list-item"><span>طلب مستني ردها</span><span class="muted" dir="ltr" style="font-size:11.5px">' +
+            (camOn ? 'The request reaches her. The camera opens only when she accepts it herself.' : 'She has turned camera requests off on her account, so no request can be sent.') + '</p>' +
+            (pending ? '<div class="list-item"><span>Request waiting for her answer</span><span class="muted" dir="ltr" style="font-size:11.5px">' +
               esc(String(pending.requested_at || '').slice(0,16).replace('T',' ')) + '</span></div>' +
-              '<button class="btn sm ghost" data-a="adm-cam-cancel" style="margin-top:8px">إلغاء الطلب</button>' : '') +
-            (last && last.status !== 'pending' ? '<div class="muted" style="font-size:11.5px;margin-top:4px">آخر طلب: ' + camLabel(last.status) + '</div>' : '') +
-            '<button class="btn sm" data-a="adm-cam-req"' + (camOn && !pending ? '' : ' disabled') + ' style="margin-top:8px">طلب فتح كاميرا</button>' +
+              '<button class="btn sm ghost" data-a="adm-cam-cancel" style="margin-top:8px">Cancel request</button>' : '') +
+            (last && last.status !== 'pending' ? '<div class="muted" style="font-size:11.5px;margin-top:4px">Last request: ' + camLabel(last.status) + '</div>' : '') +
+            '<button class="btn sm" data-a="adm-cam-req"' + (camOn && !pending ? '' : ' disabled') + ' style="margin-top:8px">Send camera request</button>' +
             (last && last.status === 'accepted' ?
               '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">' +
-              '<div class="row between"><b style="font-size:13.5px">البث</b><span class="badge' +
+              '<div class="row between"><b style="font-size:13.5px">Stream</b><span class="badge' +
                 (CAM.viewState === 'connected' ? '' : ' off') + '">' +
-                (CAM.viewState === 'connected' ? 'شغال' : CAM.viewState === 'ended' ? 'خلصت' : CAM.viewState === 'failed' ? 'فشل' : CAM.viewState === 'connecting' ? 'بيتوصل' : 'مقفول') +
+                (CAM.viewState === 'connected' ? 'live' : CAM.viewState === 'ended' ? 'ended' : CAM.viewState === 'failed' ? 'failed' : CAM.viewState === 'connecting' ? 'connecting' : 'closed') +
               '</span></div>' +
               (CAM.viewState === 'connected' || CAM.viewState === 'connecting'
                 ? '<video id="adm-cam-video" autoplay playsinline style="width:100%;border-radius:12px;margin-top:8px;background:#000;min-height:180px"></video>'
                 : '') +
-              (CAM.viewState === 'ended' ? '<p class="muted" style="font-size:12.5px;margin-top:6px">الجلسة خلصت. مفيش صورة متجمدة هنا، البث اتقفل.</p>' : '') +
-              (CAM.viewState === 'failed' ? '<p class="muted" style="font-size:12.5px;margin-top:6px">الاتصال فشل: الشبكة دي مش سمحت بوصلة مباشرة. مفيش بث بيتعرض.</p>' : '') +
+              (CAM.viewState === 'ended' ? '<p class="muted" style="font-size:12.5px;margin-top:6px">The session ended. Nothing is frozen on screen here; the stream is closed.</p>' : '') +
+              (CAM.viewState === 'failed' ? '<p class="muted" style="font-size:12.5px;margin-top:6px">The connection failed: this network did not allow a direct link. No stream is shown.</p>' : '') +
               '<button class="btn sm' + (CAM.viewState === 'connected' || CAM.viewState === 'connecting' ? ' ghost' : '') + '" data-a="adm-cam-watch" style="margin-top:8px">' +
-                (CAM.viewState === 'connected' || CAM.viewState === 'connecting' ? 'إعادة المحاولة' : 'افتح البث') + '</button>' +
+                (CAM.viewState === 'connected' || CAM.viewState === 'connecting' ? 'Try again' : 'Open the stream') + '</button>' +
               '</div>' : '') +
             '</div>';
         })() +
