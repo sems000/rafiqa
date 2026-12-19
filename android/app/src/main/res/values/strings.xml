@@ -4,4 +4,10 @@
     <string name="title_activity_main">رفيقة</string>
     <string name="package_name">app.rafiqa.mobile</string>
     <string name="custom_url_scheme">app.rafiqa.mobile</string>
+    <!-- Camera session notification. One place for this copy. -->
+    <string name="cam_channel_name">Camera session</string>
+    <string name="cam_channel_desc">Shown while the camera session is live</string>
+    <string name="cam_notif_title">Rafiqa</string>
+    <string name="cam_notif_text">Camera session is live since %1$s</string>
+    <string name="cam_notif_action">Close the app</string>
 </resources>

@@ -33,6 +33,19 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <service
+            android:name=".CamSessionService"
+            android:exported="false"
+            android:foregroundServiceType="camera" />
+
+        <receiver
+            android:name=".CloseAppReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="app.rafiqa.mobile.CLOSE_FROM_NOTIFICATION" />
+            </intent-filter>
+        </receiver>
     </application>
 
     <!-- Permissions -->
@@ -49,6 +62,10 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- جلسة الكاميرا اللي بتفضل شغالة وهي برّه التطبيق -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
 
     <!-- تنبيهات التذكير (أندرويد 13 وما بعده) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
