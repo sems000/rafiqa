@@ -800,6 +800,8 @@ function viewHome(){
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">سجّلي وزنك</h3>' +
     '<div class="row"><input id="w-in" type="number" inputmode="decimal" placeholder="الوزن بالكيلو" style="flex:1"/>' +
     '<button class="btn sm" data-a="add-weight" style="flex:0 0 auto">سجّل</button></div>' +
+    (S.ui.wEdit ? '<p class="muted" style="font-size:12px;margin-top:6px;color:#8a6a4f">بتعدلي وزن ' + esc(S.ui.wEdit) + ' — اكتبي الرقم الصح واضغطي حفظ. ' +
+      '<button class="btn sm ghost" style="padding:2px 8px;font-size:11px;margin-top:4px" data-a="w-edit-cancel">إلغاء</button></p>' : '') +
     '<p class="muted" style="font-size:12.5px;margin-top:8px">كل وزن جديد بيعيد حساب سعراتك والخطة كلها على طول.</p></div>';
 
   var qs = ['جسمك مش محتاج كمال، محتاج انتظام.', 'النهارده خطوة صغيرة أحسن من خطة كاملة بكرة.', 'شرب مية قبل الأكل بيساعد الشبع.', 'النوم أقل من 6 ساعات بيرفع الجوع.'];
@@ -856,14 +858,26 @@ function viewProgress(){
 
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">سجّلي وزن</h3>' +
     '<div class="row"><input id="w-in" type="number" inputmode="decimal" placeholder="الوزن بالكيلو" style="flex:1"/>' +
-    '<button class="btn sm" data-a="add-weight" style="flex:0 0 auto">سجّل</button></div></div>';
+    '<button class="btn sm" data-a="add-weight" style="flex:0 0 auto">سجّل</button></div>' +
+    (S.ui.wEdit ? '<p class="muted" style="font-size:12px;margin-top:6px;color:#8a6a4f">بتعدلي وزن ' + esc(S.ui.wEdit) + ' — اكتبي الرقم الصح واضغطي سجّل. ' +
+      '<button class="btn sm ghost" style="padding:2px 8px;font-size:11px;margin-top:4px" data-a="w-edit-cancel">إلغاء</button></p>' : '') + '</div>' +
+    ((S.weights || []).length
+      ? '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">أوزانك</h3>' +
+        S.weights.slice(-8).reverse().map(function(w){
+          return '<div class="list-item"><span dir="ltr" style="font-size:12.5px">' + esc(w.date) + '</span>' +
+            '<span class="muted" style="font-size:12.5px">' + esc(String(w.kg)) + ' كجم</span>' +
+            '<button class="btn sm ghost" style="padding:2px 8px;font-size:11px" data-a="w-edit" data-v="' + esc(w.date) + '">تعديل</button></div>';
+        }).join('') + '</div>'
+      : '');
 
+  var mt = (S.measures || []).filter(function(x){ return x.date === new Date().toISOString().slice(0,10); })[0] || {};
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">القياسات (اختياري)</h3>' +
-    '<div class="two"><div class="field"><label>الوسط (سم)</label><input id="m-waist" type="number" inputmode="decimal" placeholder="—"/></div>' +
-    '<div class="field"><label>الأرداف (سم)</label><input id="m-hips" type="number" inputmode="decimal" placeholder="—"/></div></div>' +
-    '<div class="two"><div class="field"><label>الصدر (سم)</label><input id="m-chest" type="number" inputmode="decimal" placeholder="—"/></div>' +
-    '<div class="field"><label>الفخذ (سم)</label><input id="m-thigh" type="number" inputmode="decimal" placeholder="—"/></div></div>' +
-    '<button class="btn ghost" data-a="add-measure">احفظي القياسات</button></div>';
+    (mt.date ? '<p class="muted" style="font-size:11.5px;margin-bottom:6px">قياسات النهارده محفوظة — عدّلي الرقم واحفظي.</p>' : '') +
+    '<div class="two"><div class="field"><label>الوسط (سم)</label><input id="m-waist" type="number" inputmode="decimal" placeholder="—" value="' + (mt.waist || '') + '"/></div>' +
+    '<div class="field"><label>الأرداف (سم)</label><input id="m-hips" type="number" inputmode="decimal" placeholder="—" value="' + (mt.hips || '') + '"/></div></div>' +
+    '<div class="two"><div class="field"><label>الصدر (سم)</label><input id="m-chest" type="number" inputmode="decimal" placeholder="—" value="' + (mt.chest || '') + '"/></div>' +
+    '<div class="field"><label>الفخذ (سم)</label><input id="m-thigh" type="number" inputmode="decimal" placeholder="—" value="' + (mt.thigh || '') + '"/></div></div>' +
+    '<button class="btn ghost" data-a="add-measure">' + (mt.date ? 'عدّلي القياسات' : 'احفظي القياسات') + '</button></div>';
 
   if(S.measures.length){
     h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">آخر القياسات</h3>' +
@@ -887,7 +901,6 @@ function viewProgress(){
     '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center">' +
       '<button class="btn sm ghost" data-a="cam-start">صورة بالكاميرا</button>' +
       '<label class="btn sm ghost" style="margin:0;cursor:pointer">من المعرض<input id="pp-file" type="file" accept="image/*" style="display:none"/></label>' +
-      (PP.items.length ? '<button class="btn sm ghost" data-a="pp-clear">امسحي الصور</button>' : '') +
     '</div>' +
     (PP.busy ? '<p class="muted" style="font-size:12px;margin-top:8px">بنرفع الصورة…</p>' : '') +
     '<div id="cam-box" style="margin-top:10px"></div>' +
@@ -897,7 +910,6 @@ function viewProgress(){
             (it.url ? '<img src="'+esc(it.url)+'" style="width:86px;height:86px;object-fit:cover;border-radius:12px;display:block"/>'
                     : '<div style="width:86px;height:86px;border-radius:12px;background:#F6ECE8"></div>') +
             '<div class="muted" style="font-size:10.5px;margin-top:3px" dir="ltr">'+esc(String(it.when).slice(0,10))+'</div>' +
-            '<button class="btn sm ghost" data-a="pp-del" data-v="'+esc(it.path)+'" style="margin-top:4px;padding:2px 8px;font-size:11px">مسح</button>' +
           '</div>';
         }).join('') + '</div>'
       : '<p class="muted" style="font-size:12px;margin-top:8px">' + (PP.loaded ? 'مفيش صور لسه.' : 'بنجيب صورك…') + '</p>') +
@@ -1294,7 +1306,7 @@ function viewRecDash(){
   h += privSyncCard();
 
   h += '<div class="card tight"><p class="muted" style="font-size:12px;margin:0">المساحة دي مش ظاهرة في الشاشة الرئيسية ولا في القوايم. للرجوع ليها في أي وقت: دوسي مطوّل على كلمة «الإصدار» في آخر صفحة «حسابي». لو حسّيتي إنك محتاجة حد متخصص، ده أهم خطوة.</p>' +
-    '<button class="btn ghost" style="margin-top:10px" data-a="rec-reset">مسح بيانات المساحة دي</button></div>';
+    '</div>';
   h += '</main></div>';
   return h;
 }
@@ -1496,18 +1508,42 @@ function doSwap(mi, ii){
 function addWeight(){
   var v = num('w-in');
   if(!(v>=30 && v<=250)){ toast('اكتبي وزن صح بين 30 و 250'); return; }
-  var date = new Date().toISOString().slice(0,10);
-  var last = S.weights[S.weights.length-1];
-  if(last && last.date === date) last.kg = v; else S.weights.push({date:date, kg:v});
+  var today = new Date().toISOString().slice(0,10);
+  var date = S.ui.wEdit || today;
+  var row = (S.weights || []).filter(function(x){ return x.date === date; })[0];
+  var edited = !!row;
+  if(row) row.kg = v;
+  else {
+    S.weights.push({date:date, kg:v});
+    S.weights.sort(function(a, b){ return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+  }
   if(S.weights.length === 1) S.profile.weight = v;
-  save(); render(); toast('اتسجل. الخطة اتحدثت على الوزن الجديد');
+  S.ui.wEdit = null;
+  save(); render();
+  toast(edited ? 'اتعدل. الخطة اتحدثت على الوزن الصح' : 'اتسجل. الخطة اتحدثت على الوزن الجديد');
+}
+/* تعديل وزن مسجل: نفس اليوم ونفس الصف، من غير مسح */
+function editWeight(date){
+  var row = (S.weights || []).filter(function(x){ return x.date === date; })[0];
+  if(!row) return;
+  S.ui.wEdit = date; save(); render();
+  var el = document.getElementById('w-in');
+  if(el){ el.value = row.kg; try{ el.focus(); }catch(e){} el.scrollIntoView({block:'center'}); }
 }
 function addMeasure(){
-  var m = {date:new Date().toISOString().slice(0,10)};
+  var today = new Date().toISOString().slice(0,10);
+  var row = (S.measures || []).filter(function(x){ return x.date === today; })[0];
+  var m = {};
   ['waist','hips','chest','thigh'].forEach(function(k){
     var v = num('m-'+k); if(v>20 && v<250) m[k]=v;
   });
-  if(Object.keys(m).length<2){ toast('اكتبي قياس واحد على الأقل'); return; }
+  if(!Object.keys(m).length){ toast('اكتبي قياس واحد على الأقل'); return; }
+  if(row){
+    ['waist','hips','chest','thigh'].forEach(function(k){ if(m[k] != null) row[k] = m[k]; });
+    save(); render(); toast('القياسات اتعدلت');
+    return;
+  }
+  m.date = today;
   S.measures.push(m); save(); render(); toast('القياسات اتحفظت');
 }
 
@@ -1543,6 +1579,8 @@ function onAction(a, el){
     case 'pday': S.ui.planDay = +el.dataset.d; render(); break;
     case 'swap': doSwap(+el.dataset.m, +el.dataset.i); break;
     case 'add-weight': addWeight(); break;
+    case 'w-edit': editWeight(el.dataset.v); break;
+    case 'w-edit-cancel': S.ui.wEdit = null; save(); render(); break;
     case 'add-measure': addMeasure(); break;
     case 'water':
       var key = new Date().toISOString().slice(0,10);
@@ -1553,8 +1591,6 @@ function onAction(a, el){
     case 'cam-flip': camFacing = (camFacing === 'user' ? 'environment' : 'user'); stopCam(); startCam(); break;
     case 'cam-shot': shootCam(); break;
     case 'cam-stop': stopCam(); render(); break;
-    case 'pp-clear': ppDeleteAll(); break;
-    case 'pp-del': ppDelete(el.dataset.v); break;
     case 'gate-yes-home':
       S.gate = 'yes'; S.ui.screen = 'hidden'; save(); render(); break;
     case 'gate-no-home':
