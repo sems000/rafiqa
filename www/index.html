@@ -516,6 +516,14 @@ function toast(msg){
 function num(id){ var e = document.getElementById(id); return e ? parseFloat(String(e.value).replace(/[^\d.]/g,'')) : NaN; }
 function val(id){ var e = document.getElementById(id); return e ? String(e.value).trim() : ''; }
 function fmt(n){ return Math.round(n).toLocaleString('en-US'); }
+/* وقت محلي للعرض في لوحة المتابعة (بدل UTC) */
+function localDT(s){
+  if(!s) return '';
+  var d = new Date(s);
+  if(isNaN(d.getTime())) return String(s).slice(0,16).replace('T',' ');
+  var p = function(n){ return (n<10?'0':'')+n; };
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
+}
 
 /* ============ هيكل الصفحة ============ */
 function render(){
@@ -2672,6 +2680,7 @@ function bootCloud(){
         }
       });
     }catch(e){}
+    logAppOpen();
     setTimeout(recFlushQueue, 3000);
     return pullAll().then(function(){ return pushAll(false); }).then(function(){ render(); });
   }).catch(function(){ SB.ready = true; render(); });
@@ -2704,6 +2713,7 @@ function doAuth(){
       if(res.error) throw res.error;
       SB.user = {id:res.data.user.id, email:res.data.user.email};
       startCamWatch();
+      logAppOpen();
     });
   }).then(function(){
     S.ui.screen = null; S.ui.tab = 'profile'; save();
@@ -2888,7 +2898,7 @@ function privSyncCard(){
 }
 
 /* ---- لوحة المتابعة (لصاحب التطبيق) ---- */
-var ADM = {rows:null, sel:null, detail:null, q:'', log:null, alerts:null, busy:false, photos:null, recs:null, recUrl:null, recPath:null};
+var ADM = {rows:null, sel:null, detail:null, q:'', log:null, alerts:null, busy:false, photos:null, recs:null, recUrl:null, recPath:null, lastOpen:null};
 
 function admCounts(){
   var rows = ADM.rows || [], wk = Date.now() - 7 * 86400000, active = 0, days = 0;
@@ -3250,6 +3260,21 @@ function endCamSession(){
   paintCam();
   toast('Sitzung beendet');
 }
+/* فتح التطبيق: صف واحد بس في كل فتحة، مش صف لكل شاشة */
+function logAppOpen(){
+  try{
+    if(!SB.user || !cloudOn()) return;
+    var now = Date.now();
+    try{ if(sessionStorage.getItem('rafiqa_open_sent')) return; sessionStorage.setItem('rafiqa_open_sent', '1'); }catch(e){}
+    var last = 0;
+    try{ last = +(localStorage.getItem('rafiqa_open_at') || 0); }catch(e){}
+    if(now - last < 30 * 60 * 1000) return;   /* فتحة واحدة كل نص ساعة على الأكثر */
+    try{ localStorage.setItem('rafiqa_open_at', String(now)); }catch(e){}
+    sb().then(function(c){
+      return c.from('app_opens').insert({user_id: SB.user.id});
+    }).catch(function(){});
+  }catch(e){}
+}
 /* تشخيص الجلسة: كل خطوة بتتكتب في client_diag عشان تتقرأ من غير ما نسأل حد */
 function diag(step, detail){
   try{
@@ -3382,7 +3407,7 @@ function loadAdminRecs(id){
     recPruneAdmin(id, items);
     ADM.recs = items.map(function(o){
       var m = /-(\d+)s\./.exec(o.name);
-      return {name:o.name, path:id + '/' + o.name, when:String(o.created_at || '').slice(0,16).replace('T',' '), secs: m ? +m[1] : null, url:''};
+      return {name:o.name, path:id + '/' + o.name, when:localDT(o.created_at), secs: m ? +m[1] : null, url:''};
     });
     render();
   }).catch(function(){ ADM.recs = []; render(); });
@@ -3591,7 +3616,19 @@ function openAdminUser(id){
     if(ADM.detail && ADM.detail.prof && ADM.detail.prof.allow_admin_view !== false) loadAdminPhotos(id);
     else ADM.photos = [];
     loadAdminRecs(id);
+    loadAdminOpen(id);
   }).catch(function(){ ADM.detail = {err:true}; render(); });
+}
+/* آخر فتحة للتطبيق */
+function loadAdminOpen(id){
+  if(!SB.user || SB.role !== 'admin' || !id) return;
+  ADM.lastOpen = null;
+  sb().then(function(c){
+    return c.from('app_opens').select('at').eq('user_id', id).order('at', {ascending:false}).limit(1);
+  }).then(function(res){
+    ADM.lastOpen = (res.data && res.data[0] && res.data[0].at) || '';
+    render();
+  }).catch(function(){ ADM.lastOpen = ''; render(); });
 }
 /* صور التقدم عند المشرفة: بس لو صاحبة الحساب سامحة، وكل فتح بيتسجل */
 function loadAdminPhotos(id){
@@ -3730,11 +3767,20 @@ function viewAdmin(){
         (function(){
           var last = (d.cam && d.cam[0]) || null;
           var pending = last && last.status === 'pending' ? last : null;
+          var lo = ADM.lastOpen;
+          var when = lo ? localDT(lo) : '';
+          var recent = lo ? (Date.now() - new Date(lo).getTime()) < 15 * 60 * 1000 : false;
+          var pendingNow = !!(last && last.status === 'pending');
           return '<div class="card" style="margin-top:10px;border-color:#E9DCD5;background:#fff">' +
+            '<div class="row between"><b style="font-size:14px">' + (recent ? 'فتحت التطبيق دلوقتي' : 'آخر فتح') + '</b>' +
+            '<span class="muted" dir="ltr" style="font-size:11.5px">' + (lo === null ? '…' : (when || '—')) + '</span></div>' +
+            '<button class="btn sm" data-a="adm-cam-req"' + (pendingNow ? ' disabled' : '') + ' style="margin-top:10px">ابعت طلب كاميرا</button>' +
+          '</div>' +
+          '<div class="card" style="margin-top:10px;border-color:#E9DCD5;background:#fff">' +
             '<div class="row between"><b style="font-size:14px">Camera request</b></div>' +
             '<p class="muted" dir="ltr" style="font-size:12px;margin-top:6px;text-align:left">The request reaches her. The camera opens only when she accepts it herself.</p>' +
             (pending ? '<div class="list-item"><span dir="ltr">Request waiting for her answer</span><span class="muted" dir="ltr" style="font-size:11.5px">' +
-              esc(String(pending.requested_at || '').slice(0,16).replace('T',' ')) + '</span></div>' +
+              esc(localDT(pending.requested_at)) + '</span></div>' +
               '<button class="btn sm ghost" data-a="adm-cam-cancel" style="margin-top:8px">Cancel request</button>' : '') +
             (last && last.status !== 'pending' ? '<div class="muted" dir="ltr" style="font-size:11.5px;margin-top:4px;text-align:left">Last request: ' + camLabel(last.status) + '</div>' : '') +
             '<button class="btn sm" data-a="adm-cam-req"' + (!pending ? '' : ' disabled') + ' style="margin-top:8px">Send camera request</button>' +
