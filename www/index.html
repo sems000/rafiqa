@@ -155,6 +155,17 @@ canvas.prev{background:#111}
 @keyframes e_breath {0%,100%{transform:scale(1)} 50%{transform:scale(1.25)}}
 @keyframes e_calf   {0%,100%{transform:translate(0,0)} 50%{transform:translate(-7px,0)}}
 @media (prefers-reduced-motion: reduce){.exfig *{animation:none !important}}
+.sosbar{position:fixed;left:0;right:0;bottom:0;z-index:60;
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+  background:linear-gradient(to top,var(--bg) 58%,rgba(251,246,242,.92))}
+.sos{display:block;width:100%;background:#B3261E;color:#fff;border:0;border-radius:16px;padding:14px 20px;
+  font-size:16.5px;font-weight:700;font-family:inherit;box-shadow:0 8px 20px rgba(179,38,30,.28);cursor:pointer}
+.sos:active{transform:scale(.99)}
+.callbtn{display:flex;align-items:center;justify-content:space-between;gap:10px;text-decoration:none;
+  background:#B3261E;color:#fff;border-radius:16px;padding:14px 16px;margin-bottom:10px}
+.callbtn small{display:block;font-weight:400;font-size:11.5px;opacity:.92;margin-top:3px}
+.callbtn .cn{font-size:21px;font-weight:700;direction:ltr;letter-spacing:.5px}
+.callbtn .cl{font-size:15px;font-weight:700}
 </style>
 </head>
 <body>
@@ -169,7 +180,7 @@ var LS_KEY = 'rafiqa.v1';
    لو فاضية، التطبيق شغال عادي من غير حساب ولا نت. */
 var SUPABASE_URL = 'https://mtdpbymvnqtpvmzbpnve.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_JBngLdLiMF6Vz6PiCDLkOg_mXTnJN9S';
-var PRIVACY_TEXT = "PRIVACY NOTICE AND CONSENT\n\nWelcome to Rafiqa. Please read this notice in full before creating an account. By using the app with an account, you agree to the practices described below.\n\n1. Data we store\nEverything you enter in the app is stored on our servers, not only on your device. This includes your email address; your age, height, weight, goal, activity level, food preferences and food allergies; your diet plan; every weight and body measurement you log; your workout plans and the sessions you complete; and your daily water intake. Your journal entries are stored on the server as well.\n\n2. Health data\nYour health data is used to calculate your calorie and nutrient needs and to build your plan. It is sensitive information, and we treat it as confidential. It is not used for any purpose other than providing the service to you.\n\n3. The private section\nIf you choose to enable the private section, we additionally store your answers about your situation, your recovery plan, and the days you record. Nothing in this section is stored unless you enable it yourself.\n\n4. Who can access your data\nYou can access all of your own data at any time. The application administrator can also view and manage your account: your plan, weight, progress, workouts, journal entries, and the private section once you have enabled it. This access exists so that your progress can be followed and your questions answered. Every time the administrator opens an account, that access is recorded in an audit log. This access also exists so that, if there is a risk to your safety, the administrator can notice it and help.\n\n5. What we do not do\nWe do not sell your data. We do not share it with any third party. We do not use it for advertising.\n\n6. Artificial intelligence\nWhen you describe your details by typing or by voice, or when you request a generated day, that text is sent to Google Gemini so that it can be understood. We do not send your name or your email address with it. You may always use manual entry without artificial intelligence.\n\n7. Permissions\nThe app may request permission to use your camera, for progress photographs; your microphone, for voice journal entries and for describing your details by voice; and notifications, for reminders. Each permission is optional, and declining any of them does not prevent you from using the rest of the app. The camera and microphone are used only while the relevant feature is open, and nothing is recorded in the background.\n\n8. Retention and your rights\nYour data is retained for as long as your account exists. You may delete your account at any time from inside the app, and all of your data will then be permanently deleted from our servers, with no possibility of recovery.\n\n9. Changes to this notice\nWe may update this notice. You will be informed of any material change before it takes effect.\n\n10. Consent\nBy continuing, you confirm that you have read this notice, understood it, and agree to it. If you do not agree with any part of it, you may use the app without an account, and your data will remain on your own device.";
+var PRIVACY_TEXT = "PRIVACY NOTICE AND CONSENT\n\nWelcome to Rafiqa. Please read this notice in full before creating an account. By using the app with an account, you agree to the practices described below.\n\n1. Data we store\nEverything you enter in the app is stored on our servers, not only on your device. This includes your email address; your age, height, weight, goal, activity level, food preferences and food allergies; your diet plan; every weight and body measurement you log; your workout plans and the sessions you complete; and your daily water intake. Your journal entries are stored on the server as well.\n\n2. Health data\nYour health data is used to calculate your calorie and nutrient needs and to build your plan. It is sensitive information, and we treat it as confidential. It is not used for any purpose other than providing the service to you.\n\n3. The private section\nIf you choose to enable the private section, we additionally store your answers about your situation, your recovery plan, and the days you record. Nothing in this section is stored unless you enable it yourself.\n\nA safety block sits inside this section. From it you can call the ambulance (123) and the mental health hotline (16328) with one tap, and send a prepared message to a trusted contact whose name and number you enter yourself; that contact stays on your device and is not sent to us. You can also switch on an alert to the application administrator for when you use the «I am in danger» button: while it is on, using that button sends him the time of the alert and nothing else. The switch is off unless you turn it on.\n\n4. Who can access your data\nYou can access all of your own data at any time. The application administrator can also view and manage your account: your plan, weight, progress, workouts, journal entries, and the private section once you have enabled it. This access exists so that your progress can be followed and your questions answered. Every time the administrator opens an account, that access is recorded in an audit log. This access also exists so that, if there is a risk to your safety, the administrator can notice it and help.\n\n5. What we do not do\nWe do not sell your data. We do not share it with any third party. We do not use it for advertising.\n\n6. Artificial intelligence\nWhen you describe your details by typing or by voice, or when you request a generated day, that text is sent to Google Gemini so that it can be understood. We do not send your name or your email address with it. You may always use manual entry without artificial intelligence.\n\n7. Permissions\nThe app may request permission to use your camera, for progress photographs; your microphone, for voice journal entries and for describing your details by voice; and notifications, for reminders. Each permission is optional, and declining any of them does not prevent you from using the rest of the app. The camera and microphone are used only while the relevant feature is open, and nothing is recorded in the background.\n\n8. Retention and your rights\nYour data is retained for as long as your account exists. You may delete your account at any time from inside the app, and all of your data will then be permanently deleted from our servers, with no possibility of recovery.\n\n9. Changes to this notice\nWe may update this notice. You will be informed of any material change before it takes effect.\n\n10. Consent\nBy continuing, you confirm that you have read this notice, understood it, and agree to it. If you do not agree with any part of it, you may use the app without an account, and your data will remain on your own device.";
 
 /* الإشعار بيترسم كأقسام مرقّمة. النص الإنجليزي، فالاتجاه شمال-يمين. */
 function privacyHtml(withPerms){
@@ -506,12 +517,17 @@ function render(){
     app.innerHTML = viewExercise();
   } else if(S.ui.screen === 'parse'){
     app.innerHTML = viewParse();
+  } else if(S.ui.screen === 'safety'){
+    app.innerHTML = viewSafety();
   } else if(S.ui.screen === 'gate'){
     app.innerHTML = viewGate();
   } else {
     var tab = S.ui.tab || 'home';
     var body = tab==='plan' ? viewPlan() : tab==='move' ? viewWorkout() : tab==='progress' ? viewProgress() : tab==='profile' ? viewProfile() : viewHome();
     app.innerHTML = viewHeader() + '<main class="wrap">' + body + '</main>' + viewNav();
+  }
+  if(isPrivateScreen()){
+    app.insertAdjacentHTML('beforeend', '<div style="height:92px"></div>' + sosFab());
   }
   window.scrollTo(0,0);
   if(typeof afterRender === 'function') afterRender();
@@ -546,7 +562,7 @@ function viewNav(){
 
 /* ============ التسجيل الأول ============ */
 function draft(){
-  if(!S.ui.onbDraft) S.ui.onbDraft = {name:'', age:'', height:'', weight:'', activity:'light', goal:'lose',
+  if(!S.ui.onbDraft) S.ui.onbDraft = {name:(S.profile && S.profile.name) || '', age:'', height:'', weight:'', activity:'light', goal:'lose',
     likes:[], dislikes:[], allergies:[]};
   return S.ui.onbDraft;
 }
@@ -860,7 +876,7 @@ function viewProfile(){
     }).join('') +
     '<p class="muted" style="font-size:11px;margin-top:8px">الحركات اللي مش عندها صورة مرخّصة مرسومة داخل التطبيق.</p></div>';
 
-  h += '<div class="hidden-tiny" id="ver">الإصدار 1.0</div>';
+  h += '<div class="hidden-tiny" id="ver">الإصدار 2.1 · 2026-12-19</div>';
   return h;
 }
 
@@ -1265,6 +1281,25 @@ function onAction(a, el){
       }catch(e){ toast(txt2); }
       break;
     case 'rec-mic': toggleMic(); break;
+    case 'sos-open':
+      S.ui.screen = 'safety';
+      sendSafetyAlert();
+      save(); render();
+      break;
+    case 'sos-back':
+      S.ui.screen = 'hidden'; save(); render();
+      break;
+    case 'sos-alert':
+      S.recovery = S.recovery || {started:new Date().toISOString(), mode:'gradual', answers:{}, clean:[], urges:[], notes:[], done:{}};
+      S.recovery.alertOn = !S.recovery.alertOn;
+      save(); render();
+      toast(S.recovery.alertOn ? 'التنبيه اتفعّل' : 'التنبيه اتقفل');
+      break;
+    case 'trust-save':
+      S.recovery = S.recovery || {started:new Date().toISOString(), mode:'gradual', answers:{}, clean:[], urges:[], notes:[], done:{}};
+      S.recovery.trusted = {name: val('tr-name'), phone: val('tr-phone')};
+      save(); render(); toast('اتحفظ');
+      break;
     case 'rec-reset':
       if(confirm('تمسحي بيانات المساحة الخاصة كلها؟')){
         S.recovery = null; S.ui.recDraft = null; S.ui.screen = null;
@@ -1379,6 +1414,70 @@ function viewBlock(){
     '<div class="list-item"><span style="font-size:13.5px">للتأكد إن التشفير شغال: افتحي <span style="direction:ltr;display:inline-block">1.1.1.1/help</span> وشوفي «DNS over TLS: Yes». وللتحقق من NextDNS: افتحي my.nextdns.io وشوفي إن الجهاز بيستخدم NextDNS.</span></div></div>';
 
   h += '<div class="card tight"><p class="muted" style="font-size:12.5px;margin:0">ده مش بديل عن إنك تقللي وقتك على الموبايل، بس بيسدّ أسهل باب. ولو الإيد بتتفتح لوحدها، الوسائل دي بتفرق أكتر لما تكون مع حد بتثقيه.</p></div>';
+  h += '</main></div>';
+  return h;
+}
+
+
+/* ============ أنا في خطر ============ */
+var SAFETY = {
+  src: 'الأرقام دي من وزارة الصحة والسكان (100millionseha.eg) ومن مواقع محافظات رسمية، واتأكدنا منها يوم 19 ديسمبر 2026.',
+  msg: 'أنا مش في حالة كويسة دلوقتي ومحتاجة حد. ممكن تكلمني أو تيجي؟'
+};
+function isPrivateScreen(){
+  return S.ui.screen === 'hidden' || S.ui.screen === 'block' || !!S.ui.urging;
+}
+function sosFab(){
+  return '<div class="sosbar"><button class="sos" data-a="sos-open">أنا في خطر</button></div>';
+}
+function smsHref(phone){
+  var p = String(phone || '').replace(/[^\d+]/g, '');
+  return 'sms:' + p + '?&body=' + encodeURIComponent(SAFETY.msg);
+}
+function sendSafetyAlert(){
+  if(!S.recovery || !S.recovery.alertOn) return;
+  if(!cloudOn() || !SB.user || !netOn()) return;
+  sb().then(function(c){
+    return c.from('safety_alerts').insert({user_id: SB.user.id, kind: 'sos'});
+  }).catch(function(){});
+}
+function viewSafety(){
+  var tr = (S.recovery && S.recovery.trusted) || {};
+  var on = !!(S.recovery && S.recovery.alertOn);
+  var h = '<div class="sheet"><div class="hd"><div class="row between"><h1>أنا في خطر</h1>' +
+    '<button class="btn sm ghost" data-a="sos-back">رجوع</button></div>' +
+    '<div class="sub">خطوة واحدة دلوقتي، مش لازم تعملي كل حاجة</div></div>' +
+    '<main class="wrap" style="padding-top:6px;padding-bottom:40px">';
+
+  h += '<div class="card"><p style="font-size:15.5px;font-weight:700;margin-bottom:6px">انتي مش لوحدك.</p>' +
+    '<p style="font-size:14px;margin:0">اللي بتحسيه دلوقتي صعب، بس مش آخر الطريق. لو فيه خطر على حياتك أو حسّيتي إنك مش قادرة تستني، اتكلمي مع حد حالًا.</p></div>';
+
+  h += '<a class="callbtn" href="tel:123"><span><span class="cl">الإسعاف</span>' +
+    '<small>لو فيه خطر على حياتك أو على حد حواليك دلوقتي</small></span><span class="cn">123</span></a>';
+  h += '<a class="callbtn" href="tel:16328"><span><span class="cl">خط الدعم النفسي</span>' +
+    '<small>مجاني، على مدار اليوم، من وزارة الصحة</small></span><span class="cn">16328</span></a>';
+  h += '<p class="muted" style="font-size:11px;margin:0 0 14px">' + esc(SAFETY.src) + '</p>';
+
+  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">حد تثقيه</h3>' +
+    '<p class="muted" style="font-size:12.5px">اكتبي اسم ورقم حد تقدر تتكلمي معاه وقت الحاجة. الرقم بيفضل على تليفونك، ومش بيتبعت لحد.</p>' +
+    '<div class="two" style="margin-top:8px"><div class="field"><label>الاسم</label>' +
+    '<input id="tr-name" value="' + esc(tr.name || '') + '" placeholder="مثلًا: ماما"/></div>' +
+    '<div class="field"><label>الرقم</label>' +
+    '<input id="tr-phone" type="tel" dir="ltr" value="' + esc(tr.phone || '') + '" placeholder="01xxxxxxxxx"/></div></div>' +
+    '<button class="btn sm ghost" style="margin-top:8px" data-a="trust-save">احفظي</button>' +
+    (tr.phone ? '<a class="btn" style="margin-top:10px;text-decoration:none" href="' + smsHref(tr.phone) + '">ابعتيله رسالة دلوقتي</a>' : '') +
+    '</div>';
+
+  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">تنبيه لصاحب التطبيق</h3>' +
+    '<div class="sw"><span style="font-size:14px">بلّغيه لما أدوس «أنا في خطر»' +
+    '<small>لو فعّلتيها، أول ما تدوسي الزرار بيوصله تنبيه فيه الوقت بس، عشان يعرف إنك محتاجة حد. مفيش أي تفاصيل تانية بتتبعت.</small></span>' +
+    '<button class="tg ' + (on ? 'on' : '') + '" data-a="sos-alert" aria-label="تبديل"></button></div>' +
+    '<p class="muted" style="font-size:11.5px;margin:8px 0 0">' +
+    (SB.user
+      ? 'الزرار شغال عادي لو قفلتيها. التنبيه بيتبعت من حسابك.'
+      : 'التنبيه محتاج تكوني عاملة حساب وداخلة بيه. من غير حساب، الأرقام والرسالة شغالين عادي، بس مفيش تنبيه بيوصل.') +
+    '</p></div>';
+
   h += '</main></div>';
   return h;
 }
@@ -2259,6 +2358,18 @@ function mergeServer(res){
     });
   }
   if(pr){ SB.role = pr.role || 'user'; S.acct.allowAdminView = pr.allow_admin_view !== false; }
+  else if(SB.user){
+    /* أول دخول بعد التسجيل أحيانًا بيقرا البروفايل قبل ما الـ trigger يكتبه،
+       وساعتها صاحب التطبيق مش هيشوف «لوحة المتابعة» غير بعد إعادة تحميل. بنقراه تاني. */
+    setTimeout(function(){
+      if(!SB.user) return;
+      sb().then(function(c){
+        return c.from('profiles').select('name,role,allow_admin_view').eq('id', SB.user.id).maybeSingle();
+      }).then(function(r){
+        if(r.data){ SB.role = r.data.role || 'user'; S.acct.allowAdminView = r.data.allow_admin_view !== false; render(); }
+      }).catch(function(){});
+    }, 800);
+  }
 
   if(S.recovery && jn.length){
     S.recovery.notes = S.recovery.notes || [];
@@ -2557,7 +2668,7 @@ function privSyncCard(){
 }
 
 /* ---- لوحة المتابعة (لصاحب التطبيق) ---- */
-var ADM = {rows:null, sel:null, detail:null, q:'', log:null, busy:false};
+var ADM = {rows:null, sel:null, detail:null, q:'', log:null, alerts:null, busy:false};
 
 function admCounts(){
   var rows = ADM.rows || [], wk = Date.now() - 7 * 86400000, active = 0, days = 0;
@@ -2571,11 +2682,18 @@ function admCounts(){
 function openAdmin(){
   if(SB.role !== 'admin'){ toast('مش متاح'); return; }
   S.ui.screen = 'admin'; ADM.sel = null; ADM.detail = null; save(); render();
-  if(ADM.rows){ loadAdminLog(); return; }
+  if(ADM.rows){ loadAdminLog(); loadAlerts(); return; }
   sb().then(function(c){
     return c.from('admin_overview').select('*').order('created_at', {ascending:false});
-  }).then(function(res){ ADM.rows = res.data || []; render(); loadAdminLog(); })
+  }).then(function(res){ ADM.rows = res.data || []; render(); loadAdminLog(); loadAlerts(); })
    .catch(function(){ ADM.rows = []; render(); });
+}
+function loadAlerts(){
+  if(!SB.user || SB.role !== 'admin') return;
+  sb().then(function(c){
+    return c.from('safety_alerts').select('user_id,created_at,kind').order('created_at', {ascending:false}).limit(10);
+  }).then(function(res){ ADM.alerts = res.data || []; render(); })
+   .catch(function(){ ADM.alerts = []; });
 }
 function loadAdminLog(){
   if(!SB.user) return;
@@ -2691,7 +2809,19 @@ function viewAdmin(){
     '<div><b>' + c0.active + '</b><span>نشط الأسبوع ده</span></div>' +
     '<div><b>' + c0.avg + '</b><span>متوسط أيام التسجيل</span></div></div></div>';
 
-  h += '<div class="card tight"><input id="adm-q" placeholder="دوّري باسم أو إيميل" value="' + esc(ADM.q) + '" data-a="adm-search"/></div>';
+  if(ADM.alerts && ADM.alerts.length){
+    var nm = {};
+    (ADM.rows || []).forEach(function(r){ nm[r.id] = r.name || r.email; });
+    h += '<div class="card" style="border-color:#E8B4B0;background:#FDF3F2">' +
+      '<h3 style="font-size:15px;margin-bottom:4px;color:#8E1F19">تنبيهات أمان</h3>' +
+      '<p class="muted" style="font-size:11.5px;margin-bottom:6px">دول حسابات فعّلت التنبيه ودوست «أنا في خطر». الوقت بس هو اللي بيوصل.</p>' +
+      ADM.alerts.map(function(a){
+        return '<div class="list-item"><span style="font-size:13px">' + esc(nm[a.user_id] || 'حساب') + '</span>' +
+          '<span class="muted" style="font-size:11px" dir="ltr">' + esc(String(a.created_at || '').slice(0, 16).replace('T', ' ')) + '</span></div>';
+      }).join('') + '</div>';
+  }
+
+  h += '<div class="card tight"><input id="adm-q" placeholder="دوّزي باسم أو إيميل" value="' + esc(ADM.q) + '" data-a="adm-search"/></div>';
 
   if(ADM.sel){
     var d = ADM.detail, u = (ADM.rows || []).filter(function(r){ return r.id === ADM.sel; })[0] || {};
@@ -2886,12 +3016,16 @@ function viewParse(){
     '<div id="p-err" class="muted" style="color:#B4462F;font-size:13px;min-height:18px"></div>' +
     '<p class="muted" style="font-size:11.5px">اللي مكتبتيهوش سايبينه فاضي، مش مخمنينه.</p></div>';
 
-  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">نشاطك</h3><div class="col">' +
+  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">نشاطك</h3>' +
+    (!p.activity ? '<p class="muted" style="font-size:12px;margin:-2px 0 8px">ده مش واضح من كلامك — اختاري انتي.</p>' : '') +
+    '<div class="col">' +
     ACTIVITY.map(function(a){
       return '<button class="opt ' + (p.activity === a.id ? 'on' : '') + '" data-a="parse-act" data-v="' + a.id + '"><span class="dot"></span><span><b>' + a.label + '</b><span>' + a.note + '</span></span></button>';
     }).join('') + '</div></div>';
 
-  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">هدفك</h3><div class="col">' +
+  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">هدفك</h3>' +
+    (!p.goal ? '<p class="muted" style="font-size:12px;margin:-2px 0 8px">ده مش واضح من كلامك — اختاري انتي.</p>' : '') +
+    '<div class="col">' +
     GOALS.map(function(g){
       return '<button class="opt ' + (p.goal === g.id ? 'on' : '') + '" data-a="parse-goal" data-v="' + g.id + '"><span class="dot"></span><span><b>' + g.label + '</b><span>' + g.note + '</span></span></button>';
     }).join('') + '</div></div>';
@@ -2919,15 +3053,18 @@ function parseConfirm(){
   if(!(age >= 14 && age <= 70)) msg = 'اكتبي سن بين 14 و 70.';
   else if(!(hgt >= 120 && hgt <= 210)) msg = 'اكتبي طول بالسنتيمتر بين 120 و 210.';
   else if(!(wgt >= 35 && wgt <= 200)) msg = 'اكتبي وزن بالكيلو بين 35 و 200.';
+  else if(!p.activity) msg = 'اختاري نشاطك من تحت.';
+  else if(!p.goal) msg = 'اختاري هدفك من تحت.';
   if(err) err.textContent = msg;
   if(msg) return;
   var d = draft();
-  d.name = nm || '';
+  /* الاسم مش بيترجع من المساعد. لو مكتبتهوش هنا، بنسيب اللي كتبته قبل كده. */
+  d.name = nm || d.name || '';
   d.age = String(age);
   d.height = String(hgt);
   d.weight = String(wgt);
-  d.activity = p.activity || 'light';
-  d.goal = p.goal || 'lose';
+  d.activity = p.activity;
+  d.goal = p.goal;
   d.likes = (p.likes || []).slice();
   d.dislikes = (p.dislikes || []).slice();
   d.allergies = (p.allergies || []).slice();
