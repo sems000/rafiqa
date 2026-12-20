@@ -869,6 +869,15 @@ export class Switch {
       await notifySignIns(this.env);
     } catch (e) {}
     try {
+      // Drop the per-account flag of any account that no longer exists.
+      const accts = await allAccounts(this.env);
+      const live = new Set(accts.map((a) => a.id));
+      const all = await this.state.storage.list({ prefix: 'acct:' });
+      for (const [k, uid] of all) {
+        if (!live.has(String(uid))) await this.state.storage.delete(k);
+      }
+    } catch (e) {}
+    try {
       await this.state.storage.setAlarm(Date.now() + 60_000);
     } catch (e) {}
   }
