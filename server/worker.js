@@ -207,6 +207,9 @@ async function toTelegram(env, req, path, mime, caption) {
   const bytes = await req.arrayBuffer();
   const fd = new FormData();
   fd.append('chat_id', env.TELEGRAM_CHAT_ID);
+  // Stored quietly: the channel is the store, not a notification feed. Nobody,
+  // the operator included, gets pinged once per file.
+  fd.append('disable_notification', 'true');
   if (caption) fd.append('caption', caption);
   fd.append('document', new File([bytes], path.split('/').pop(), { type: mime }));
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendDocument`, {
