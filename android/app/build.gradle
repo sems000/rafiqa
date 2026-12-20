@@ -10,7 +10,6 @@ android {
         versionCode = ((System.getenv('RAFIQA_VERSION_CODE') ?: '1') as String).toInteger()
         versionName = (System.getenv('RAFIQA_VERSION_NAME') ?: '1.0')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        // WebRTC ships one native library per ABI. x86 builds are emulator-only and are left out.
         ndk {
             abiFilters.addAll(project.hasProperty("testArm64") ? ["arm64-v8a"] : ["arm64-v8a", "armeabi-v7a"])
         }
@@ -59,9 +58,6 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
-    // جلسة الكاميرا في الخلفية: WebRTC للمسار المباشر، و OkHttp لقناة الإشارة
-    implementation "io.github.webrtc-sdk:android:150.7871.10"
-    implementation "com.squareup.okhttp3:okhttp:4.12.0"
 }
 
 apply from: 'capacitor.build.gradle'

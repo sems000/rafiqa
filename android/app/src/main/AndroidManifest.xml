@@ -24,14 +24,6 @@
 
         </activity>
 
-        <!-- جلسة الكاميرا اللي بتفضل شغالة بعد ما تقفل التطبيق.
-             stopWithTask=false: سحب التطبيق من قائمة التطبيقات مش بيوقفها. -->
-        <service
-            android:name=".CamSessionService"
-            android:exported="false"
-            android:stopWithTask="false"
-            android:foregroundServiceType="camera|microphone" />
-
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
