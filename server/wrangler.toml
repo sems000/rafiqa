@@ -1,0 +1,13 @@
+name = "rafiqa-backup"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# The bot token and channel id are secrets, not vars:
+#   wrangler secret put TELEGRAM_BOT_TOKEN
+#   wrangler secret put TELEGRAM_CHAT_ID
+[vars]
+SUPABASE_URL = "https://mtdpbymvnqtpvmzbpnve.supabase.co"
+
+[[r2_buckets]]
+binding = "BACKUP"
+bucket_name = "rafiqa-backup"
