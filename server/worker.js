@@ -42,6 +42,14 @@ export default {
     const mediaId = (url.searchParams.get('media_id') || '').replace(/[^0-9A-Za-z_-]/g, '');
     if (!mediaId) return json({ error: 'no_media_id' }, 400);
 
+    // A file too big for one message arrives as parts. The phone decides the
+    // split; here we only label each part so a restore can put them in order.
+    const part = Number(url.searchParams.get('part') || 0);
+    const parts = Number(url.searchParams.get('parts') || 0);
+    if (part && parts && (part < 1 || parts < 1 || part > parts)) {
+      return json({ error: 'bad_part' }, 400);
+    }
+
     const len = Number(req.headers.get('Content-Length') || 0);
     if (len > HARD_MAX) return json({ error: 'too_big' }, 413);
 
@@ -51,14 +59,17 @@ export default {
 
     let dest;
     if (len > 0 && len <= TG_MAX) {
-      dest = await toTelegram(env, req, path, mime);
+      dest = await toTelegram(env, req, path, mime, part && parts ? `${path} ${part}/${parts}` : '');
     } else {
       // The phone splits anything above the line into parts of its own; a
       // single request this large means the caller did not split.
       return json({ error: 'split_required', limit: TG_MAX }, 413);
     }
 
-    return json({ path, dest });
+    if (dest.startsWith('wait:')) {
+      return json({ error: 'rate_limited', retry_after: Number(dest.slice(5)) || 5 }, 429);
+    }
+    return json({ path, dest, part: part || 1, parts: parts || 1 });
   }
 };
 
@@ -99,16 +110,21 @@ async function profile(env, token, userId) {
 
 // 20 MB and under: the bot posts it to the private channel and we keep the
 // message id. The file name carries the path so a restore can find it again.
-async function toTelegram(env, req, path, mime) {
+async function toTelegram(env, req, path, mime, caption) {
   const bytes = await req.arrayBuffer();
   const fd = new FormData();
   fd.append('chat_id', env.TELEGRAM_CHAT_ID);
+  if (caption) fd.append('caption', caption);
   fd.append('document', new File([bytes], path.split('/').pop(), { type: mime }));
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendDocument`, {
     method: 'POST',
     body: fd
   });
   const body = await r.json().catch(() => null);
+  if (r.status === 429) {
+    const wait = body && body.parameters ? body.parameters.retry_after : 5;
+    return `wait:${wait}`;
+  }
   if (!r.ok || !body || body.ok !== true) {
     const why = body && body.description ? body.description : `telegram_${r.status}`;
     throw new Error(why);

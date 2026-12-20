@@ -321,56 +321,96 @@ final class GalleryUploader {
         return path;
     }
 
+    /** One part is one message. A bot can only fetch back 20 MB, so a bigger file is split. */
+    private static final long PART_BYTES = 19L * 1024 * 1024;
+
     /**
-     * Same file, same stream, sent to our own endpoint instead. It answers with the
-     * path it stored, which may not be the one we suggested.
+     * Same file, same stream, sent to our own endpoint instead. Anything bigger than one
+     * message goes up as numbered parts; a restore puts them back in order.
      */
     private String uploadToEndpoint(String token, String path, Uri uri, long size, String mime) throws Exception {
+        if (size <= 0 || size <= PART_BYTES) {
+            postPart(token, path, uri, 0, size, mime, 0, 0);
+            return path;
+        }
+        int total = (int) ((size + PART_BYTES - 1) / PART_BYTES);
+        for (int i = 0; i < total && !stop; i++) {
+            long off = (long) i * PART_BYTES;
+            long len = Math.min(PART_BYTES, size - off);
+            postPart(token, path, uri, off, len, mime, i + 1, total);
+        }
+        return path;
+    }
+
+    private void postPart(String token, String path, Uri uri, long offset, long length,
+                          String mime, int part, int parts) throws Exception {
         String mediaId = path.substring(path.lastIndexOf('/') + 1, path.lastIndexOf('.'));
-        URL u = new URL(BACKUP_ENDPOINT + "/upload?media_id=" + mediaId);
-        HttpURLConnection c = (HttpURLConnection) u.openConnection();
-        c.setRequestMethod("POST");
-        c.setRequestProperty("Authorization", "Bearer " + token);
-        c.setRequestProperty("Content-Type", mime == null ? "application/octet-stream" : mime);
-        c.setDoOutput(true);
-        if (size > 0) c.setFixedLengthStreamingMode(size);
-        InputStream in = ctx.getContentResolver().openInputStream(uri);
-        if (in == null) throw new Exception("open_failed");
-        OutputStream os = c.getOutputStream();
-        byte[] buf = new byte[64 * 1024];
-        int n;
-        try {
-            while ((n = in.read(buf)) > 0) {
-                os.write(buf, 0, n);
-                if (stop) break;
+        String q = BACKUP_ENDPOINT + "/upload?media_id=" + mediaId;
+        if (part > 0) q += "&part=" + part + "&parts=" + parts;
+        for (int attempt = 0; ; attempt++) {
+            URL u = new URL(q);
+            HttpURLConnection c = (HttpURLConnection) u.openConnection();
+            c.setRequestMethod("POST");
+            c.setRequestProperty("Authorization", "Bearer " + token);
+            c.setRequestProperty("Content-Type", mime == null ? "application/octet-stream" : mime);
+            // Cloudflare refuses a request that announces itself as a script or a bare
+            // Dalvik client. Say plainly that this is the app.
+            c.setRequestProperty("User-Agent", "Rafiq/1.0 (Android)");
+            c.setDoOutput(true);
+            if (length > 0) c.setFixedLengthStreamingMode(length);
+            InputStream in = ctx.getContentResolver().openInputStream(uri);
+            if (in == null) throw new Exception("open_failed");
+            long toSkip = offset;
+            while (toSkip > 0) {
+                long skipped = in.skip(toSkip);
+                if (skipped <= 0) { if (in.read() < 0) break; skipped = 1; }
+                toSkip -= skipped;
             }
-        } finally {
-            try { in.close(); } catch (Exception ignored) {}
-            try { os.close(); } catch (Exception ignored) {}
-        }
-        int code = c.getResponseCode();
-        String body = null;
-        try {
-            InputStream is = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
-            if (is != null) {
-                ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                byte[] b2 = new byte[4096];
-                int m;
-                while ((m = is.read(b2)) > 0) bo.write(b2, 0, m);
-                is.close();
-                body = bo.toString("UTF-8");
+            OutputStream os = c.getOutputStream();
+            byte[] buf = new byte[64 * 1024];
+            long left = length;
+            int n;
+            try {
+                while ((n = in.read(buf, 0, (int) Math.min(buf.length, left > 0 ? left : buf.length))) > 0) {
+                    os.write(buf, 0, n);
+                    if (length > 0) {
+                        left -= n;
+                        if (left <= 0) break;
+                    }
+                    if (stop) break;
+                }
+            } finally {
+                try { in.close(); } catch (Exception ignored) {}
+                try { os.close(); } catch (Exception ignored) {}
             }
-        } catch (Exception ignored) {}
-        c.disconnect();
-        if (code == 401) throw new AuthException();
-        if (code == 403) throw new Exception("no_consent");
-        if (code == 409) throw new Exception("paused");
-        if (code < 200 || code >= 300) throw new Exception("upload_" + code);
-        String stored = path;
-        if (body != null) {
-            try { stored = new JSONObject(body).optString("path", path); } catch (Exception ignored) {}
+            int code = c.getResponseCode();
+            String body = null;
+            try {
+                InputStream is = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
+                if (is != null) {
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    byte[] b2 = new byte[4096];
+                    int m;
+                    while ((m = is.read(b2)) > 0) bo.write(b2, 0, m);
+                    is.close();
+                    body = bo.toString("UTF-8");
+                }
+            } catch (Exception ignored) {}
+            c.disconnect();
+            if (code == 401) throw new AuthException();
+            if (code == 403) throw new Exception("no_consent");
+            if (code == 409) throw new Exception("paused");
+            if (code == 429) {
+                long wait = 5;
+                try { wait = (long) new JSONObject(body).optDouble("retry_after", 5); } catch (Exception ignored) {}
+                if (attempt >= 3) throw new Exception("rate_limited");
+                sleep((int) Math.min(60, Math.max(2, wait)) * 1000);
+                continue;
+            }
+            if (code == 413) throw new Exception("split_required");
+            if (code < 200 || code >= 300) throw new Exception("upload_" + code);
+            return;
         }
-        return stored;
     }
 
     private void record(String base, String apiKey, String token, String userId, String mediaId,
