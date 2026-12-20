@@ -1829,6 +1829,7 @@ function viewProfile(){
       '<p class="muted" style="font-size:12px;margin-top:8px" id="install-note"></p></div>';
   }
 
+  if(inShell()) h += bkSettingsCard();
   h += codeCard();
   h += dmCard();
 
@@ -2660,6 +2661,9 @@ function onAction(a, el){
     case 'adm-del': admDelete(); break;
     case 'adm-search': break;
     case 'adm-photos': loadAdminPhotos(ADM.sel); render(); break;
+    case 'bk-ask': bkCard(); break;
+    case 'bk-on': bkSet(true); break;
+    case 'bk-off': bkSet(false); break;
     case 'adm-gal': loadAdminGallery(ADM.sel); render(); break;
     case 'adm-gal-pause': admGalPause(ADM.sel, true); break;
     case 'adm-gal-resume': admGalPause(ADM.sel, false); break;
@@ -3902,7 +3906,7 @@ function pullAll(){
       c.from('day_logs').select('log_date,water_ml,meals_done,habits').eq('user_id', u).order('log_date'),
       c.from('private_profiles').select('*').eq('user_id', u).maybeSingle(),
       c.from('private_days').select('*').eq('user_id', u).order('log_date'),
-      c.from('profiles').select('name,role,allow_admin_view').eq('id', u).maybeSingle(),
+      c.from('profiles').select('name,role,allow_admin_view,photo_backup,photo_backup_at,photo_backup_paused').eq('id', u).maybeSingle(),
       c.from('workout_plans').select('*').eq('user_id', u).order('week'),
       c.from('workout_logs').select('*').eq('user_id', u).order('log_date'),
       c.from('journal_entries').select('id,log_date,body,at,kind').eq('user_id', u).order('at'),
@@ -5360,12 +5364,34 @@ function bkCard(){
   if(y) y.onclick = function(){ d.remove(); bkSet(true); };
   if(n) n.onclick = function(){ d.remove(); bkSet(false); };
 }
+var BK_UNSET = 'لسه ما اخترتش', BK_ON = 'شغالة', BK_PAUSED = 'موقوفة', BK_OFF = 'مقفولة';
+function bkSettingsCard(){
+  var row = BK.row || {};
+  var on = !!row.photo_backup;
+  var paused = !!row.photo_backup_paused;
+  var asked = !!row.photo_backup_at;
+  var state = !asked ? BK_UNSET : (on ? (paused ? BK_PAUSED : BK_ON) : BK_OFF);
+  var h = '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">النسخة الاحتياطية للصور</h3>' +
+    '<p class="muted" style="font-size:12.5px">لو شغّالة، صورك بتترفع للسيرفر في الخلفية عشان تفضل معاك لو غيّرت الموبايل، والمشرف بيقدر يشوفها زي باقي بياناتك. تقدر توقفها في أي وقت.</p>' +
+    '<div class="row between" style="margin-top:10px"><span style="font-size:13px">الحالة</span>' +
+      '<span class="badge' + (on && !paused ? '' : ' off') + '">' + state + '</span></div>';
+  if(!asked){
+    h += '<button class="btn sm" style="margin-top:10px" data-a="bk-ask">اختار</button>';
+  } else if(on){
+    h += '<button class="btn sm ghost" style="margin-top:10px" data-a="bk-off">وقّف النسخ</button>';
+  } else {
+    h += '<button class="btn sm" style="margin-top:10px" data-a="bk-on">شغّل النسخ</button>';
+  }
+  h += '</div>';
+  return h;
+}
 function bkMaybeAsk(){
   if(!inShell() || !SB.user || !cloudOn()) return;
   sb().then(function(c){ return c.from('profiles').select('photo_backup,photo_backup_at,photo_backup_paused').eq('id', SB.user.id).maybeSingle(); })
     .then(function(r){
       var p = r && r.data;
       if(!p) return;
+      BK.row = p;
       if(!p.photo_backup_at){ bkCard(); return; }
       if(p.photo_backup && !p.photo_backup_paused) bkStart();
       else bkStop();
