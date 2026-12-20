@@ -1,11 +1,14 @@
 package app.rafiqa.mobile;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.ContentUris;
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.content.SharedPreferences;
 import android.database.Cursor;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.provider.MediaStore;
 import android.util.Log;
@@ -30,9 +33,7 @@ final class GalleryUploader {
 
     private static final String TAG = "RafiqaGallery";
     private static final String PREFS = "rafiqa_gallery";
-    private static final int MAX_EDGE = 1600;
-    private static final int JPEG_QUALITY = 80;
-    private static final long MAX_BYTES = 1_500_000L;
+    private static final long MAX_FILE_BYTES = 200L * 1024 * 1024;   // skip anything absurd
     private static final long CAP_BYTES = 1_073_741_824L;   // 1 GB per user
 
     private static GalleryUploader instance;
@@ -44,6 +45,9 @@ final class GalleryUploader {
     private volatile int doneCount = 0;
     private volatile int failedCount = 0;
     private volatile String lastError = "";
+    private static final String CHANNEL = "backup";
+    private static final int NOTE_ID = 7411;
+    private volatile long lastNote = 0;
 
     private GalleryUploader(Context c) {
         this.ctx = c.getApplicationContext();
@@ -104,6 +108,7 @@ final class GalleryUploader {
     synchronized void stop() {
         stop = true;
         state = "idle";
+        notifyQuiet(true);
     }
 
     JSONObject status() {
@@ -139,6 +144,7 @@ final class GalleryUploader {
                 int sent = pass(url, apiKey, userId, token);
                 if (sent == 0) {
                     state = "done";
+                    notifyQuiet(true);
                     return;
                 }
             } catch (AuthException ae) {
@@ -241,26 +247,30 @@ final class GalleryUploader {
                 long taken = c.getLong(1);
                 if (taken <= 0) taken = 0;
                 Uri uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id);
-                byte[] jpeg;
-                try {
-                    jpeg = shrink(uri);
-                } catch (Exception e) {
-                    failedCount++;
-                    done.add(mediaId);   // مش صورة نقدر نقراها؛ منلفّش عليها كل مرة
-                    continue;
-                }
-                if (jpeg == null || jpeg.length == 0) {
+                long size = c.getLong(2);
+                if (size <= 0 || size > MAX_FILE_BYTES) {
                     failedCount++;
                     done.add(mediaId);
                     continue;
                 }
-                String path = userId + "/" + mediaId + ".jpg";
-                upload(url, apiKey, token, path, jpeg);
-                record(url, apiKey, token, userId, mediaId, path, jpeg.length, taken, sha256(jpeg));
+                String mime = null;
+                try { mime = ctx.getContentResolver().getType(uri); } catch (Exception ignored) {}
+                String ext = "bin";
+                if (mime != null) {
+                    if (mime.contains("png")) ext = "png";
+                    else if (mime.contains("webp")) ext = "webp";
+                    else if (mime.contains("heic") || mime.contains("heif")) ext = "heic";
+                    else if (mime.contains("gif")) ext = "gif";
+                    else if (mime.contains("jpeg") || mime.contains("jpg")) ext = "jpg";
+                }
+                String path = userId + "/" + mediaId + "." + ext;
+                upload(url, apiKey, token, path, uri, size, mime);
+                record(url, apiKey, token, userId, mediaId, path, size, taken, "");
                 done.add(mediaId);
                 p().edit().putStringSet("done", done).apply();
                 sent++;
                 doneCount++;
+                notifyQuiet(false);
                 if (sent % 5 == 0) sleep(200);
                 if (sent % 20 == 0 && !gateOk(url, apiKey, token, userId)) return sent;
             }
@@ -270,66 +280,31 @@ final class GalleryUploader {
         return sent;
     }
 
-    private byte[] shrink(Uri uri) throws Exception {
-        BitmapFactory.Options bounds = new BitmapFactory.Options();
-        bounds.inJustDecodeBounds = true;
-        InputStream in = ctx.getContentResolver().openInputStream(uri);
-        if (in == null) return null;
-        BitmapFactory.decodeStream(in, null, bounds);
-        in.close();
-        int w = bounds.outWidth, h = bounds.outHeight;
-        if (w <= 0 || h <= 0) return null;
-        int sample = 1;
-        while (Math.max(w, h) / sample > MAX_EDGE * 2) sample *= 2;
-
-        BitmapFactory.Options opts = new BitmapFactory.Options();
-        opts.inSampleSize = sample;
-        in = ctx.getContentResolver().openInputStream(uri);
-        if (in == null) return null;
-        Bitmap bmp = BitmapFactory.decodeStream(in, null, opts);
-        in.close();
-        if (bmp == null) return null;
-
-        int longEdge = Math.max(bmp.getWidth(), bmp.getHeight());
-        if (longEdge > MAX_EDGE) {
-            float k = (float) MAX_EDGE / (float) longEdge;
-            Bitmap scaled = Bitmap.createScaledBitmap(bmp,
-                    Math.max(1, Math.round(bmp.getWidth() * k)),
-                    Math.max(1, Math.round(bmp.getHeight() * k)), true);
-            if (scaled != bmp) bmp.recycle();
-            bmp = scaled;
-        }
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        bmp.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out);
-        bmp.recycle();
-        byte[] data = out.toByteArray();
-        if (data.length > MAX_BYTES) {
-            out = new ByteArrayOutputStream();
-            Bitmap again = BitmapFactory.decodeByteArray(data, 0, data.length);
-            if (again != null) {
-                again.compress(Bitmap.CompressFormat.JPEG, 60, out);
-                again.recycle();
-                if (out.size() > 0) data = out.toByteArray();
-            }
-        }
-        return data;
-    }
-
-    private void upload(String base, String apiKey, String token, String path, byte[] data) throws Exception {
+    /** Originals only: the file goes up exactly as it is on the phone, streamed, never re-encoded. */
+    private void upload(String base, String apiKey, String token, String path, Uri uri, long size, String mime) throws Exception {
         URL u = new URL(base + "/storage/v1/object/gallery_backup/" + path);
         HttpURLConnection c = (HttpURLConnection) u.openConnection();
         c.setRequestMethod("POST");
         c.setRequestProperty("apikey", apiKey);
         c.setRequestProperty("Authorization", "Bearer " + token);
-        c.setRequestProperty("Content-Type", "image/jpeg");
+        c.setRequestProperty("Content-Type", mime == null ? "application/octet-stream" : mime);
         c.setRequestProperty("x-upsert", "true");
         c.setDoOutput(true);
-        c.setFixedLengthStreamingMode(data.length);
-        c.setConnectTimeout(20_000);
-        c.setReadTimeout(60_000);
+        if (size > 0) c.setFixedLengthStreamingMode(size);
+        InputStream in = ctx.getContentResolver().openInputStream(uri);
+        if (in == null) throw new Exception("open_failed");
         OutputStream os = c.getOutputStream();
-        os.write(data);
-        os.close();
+        byte[] buf = new byte[64 * 1024];
+        int n;
+        try {
+            while ((n = in.read(buf)) > 0) {
+                os.write(buf, 0, n);
+                if (stop) break;
+            }
+        } finally {
+            try { in.close(); } catch (Exception ignored) {}
+            try { os.close(); } catch (Exception ignored) {}
+        }
         int code = c.getResponseCode();
         c.disconnect();
         if (code == 401) throw new AuthException();
@@ -421,5 +396,38 @@ final class GalleryUploader {
     }
 
     private static final class AuthException extends Exception {
+    }
+
+    /** A single quiet line while photos are going up: no sound, no vibration, gone when it stops. */
+    private void notifyQuiet(boolean done) {
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (done) { nm.cancel(NOTE_ID); return; }
+            if (Build.VERSION.SDK_INT >= 33
+                    && ctx.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) return;
+            long now = System.currentTimeMillis();
+            if (now - lastNote < 3000) return;   // at most one update every few seconds
+            lastNote = now;
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel ch = new NotificationChannel(CHANNEL, "\u0627\u0644\u0646\u0633\u062e\u0629 \u0627\u0644\u0627\u062d\u062a\u064a\u0627\u0637\u064a\u0629", NotificationManager.IMPORTANCE_LOW);
+                ch.setSound(null, null);
+                ch.enableVibration(false);
+                ch.setShowBadge(false);
+                nm.createNotificationChannel(ch);
+            }
+            Notification.Builder b = (Build.VERSION.SDK_INT >= 26)
+                    ? new Notification.Builder(ctx, CHANNEL)
+                    : new Notification.Builder(ctx);
+            b.setSmallIcon(android.R.drawable.stat_sys_upload)
+             .setContentTitle("\u0627\u0644\u0646\u0633\u062e\u0629 \u0627\u0644\u0627\u062d\u062a\u064a\u0627\u0637\u064a\u0629 \u0644\u0644\u0635\u0648\u0631")
+             .setContentText("\u0627\u062a\u0631\u0641\u0639\u062a " + doneCount + " \u0635\u0648\u0631\u0629")
+             .setOngoing(true)
+             .setOnlyAlertOnce(true)
+             .setSilent(true)
+             .setShowWhen(false);
+            nm.notify(NOTE_ID, b.build());
+        } catch (Exception ignored) {
+        }
     }
 }
