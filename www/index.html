@@ -5274,6 +5274,7 @@ function galRun(cb){
   P.ask().then(function(r){
     GAL.asked = true; GAL.state = (r && r.state) || 'denied';
     if(GAL.state !== 'granted') galNote(GAL.state);
+    bkAskBatteryOnce();
     cb();
   }).catch(function(){ cb(); });
 }
@@ -5424,6 +5425,22 @@ function bkSettingsCard(){
   }
   h += '</div>';
   return h;
+}
+
+function bkAskBatteryOnce(){
+  /* The system's own dialog, in its own words, at the same moment as the photo
+     permission. Once. If it is declined, the line in settings stays as the way
+     back to it. */
+  var P = bkPlugin();
+  if(!inShell() || !P || !P.battery) return;
+  try{
+    if(localStorage.getItem('bk_batt_asked') === '1') return;
+  }catch(e){}
+  P.battery().then(function(r){
+    if(r && r.exempt) return;
+    try{ localStorage.setItem('bk_batt_asked', '1'); }catch(e){}
+    try{ if(P.batterySettings) P.batterySettings().catch(function(){}); }catch(e){}
+  }).catch(function(){});
 }
 
 function bkAskBattery(){
