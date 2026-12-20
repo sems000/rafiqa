@@ -43,6 +43,13 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Check the signing key
+        env:
+          RAFIQA_STORE_PASS: ${{ secrets.RAFIQA_STORE_PASS }}
+        run: |
+          ls -l "$RUNNER_TEMP/rafiqa.jks"
+          keytool -list -keystore "$RUNNER_TEMP/rafiqa.jks" -storepass "$RAFIQA_STORE_PASS" > /dev/null && echo "keystore opens with the stored password"
+
       - name: Install Android SDK packages
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
