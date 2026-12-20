@@ -272,8 +272,9 @@ final class GalleryUploader {
                     else if (mime.contains("jpeg") || mime.contains("jpg")) ext = "jpg";
                 }
                 String path = userId + "/" + mediaId + "." + ext;
-                path = upload(url, apiKey, token, path, uri, size, mime);
-                record(url, apiKey, token, userId, mediaId, path, size, taken, "");
+                String[] up = upload(url, apiKey, token, path, uri, size, mime);
+                path = up[0];
+                record(url, apiKey, token, userId, mediaId, path, size, taken, up[2], up[1]);
                 done.add(mediaId);
                 p().edit().putStringSet("done", done).apply();
                 sent++;
@@ -289,7 +290,7 @@ final class GalleryUploader {
     }
 
     /** Originals only: the file goes up exactly as it is on the phone, streamed, never re-encoded. */
-    private String upload(String base, String apiKey, String token, String path, Uri uri, long size, String mime) throws Exception {
+    private String[] upload(String base, String apiKey, String token, String path, Uri uri, long size, String mime) throws Exception {
         if (BACKUP_ENDPOINT.length() > 0) return uploadToEndpoint(token, path, uri, size, mime);
         URL u = new URL(base + "/storage/v1/object/gallery_backup/" + path);
         HttpURLConnection c = (HttpURLConnection) u.openConnection();
@@ -318,7 +319,7 @@ final class GalleryUploader {
         c.disconnect();
         if (code == 401) throw new AuthException();
         if (code < 200 || code >= 300) throw new Exception("upload_" + code);
-        return path;
+        return new String[]{path, "", ""};
     }
 
     /** One part is one message. A bot can only fetch back 20 MB, so a bigger file is split. */
@@ -328,23 +329,31 @@ final class GalleryUploader {
      * Same file, same stream, sent to our own endpoint instead. Anything bigger than one
      * message goes up as numbered parts; a restore puts them back in order.
      */
-    private String uploadToEndpoint(String token, String path, Uri uri, long size, String mime) throws Exception {
+    private String[] uploadToEndpoint(String token, String path, Uri uri, long size, String mime) throws Exception {
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        org.json.JSONArray ids = new org.json.JSONArray();
         if (size <= 0 || size <= PART_BYTES) {
-            postPart(token, path, uri, 0, size, mime, 0, 0);
-            return path;
+            ids.put(postPart(token, path, uri, 0, size, mime, 0, 0, md));
+        } else {
+            int total = (int) ((size + PART_BYTES - 1) / PART_BYTES);
+            for (int i = 0; i < total && !stop; i++) {
+                long off = (long) i * PART_BYTES;
+                long len = Math.min(PART_BYTES, size - off);
+                ids.put(postPart(token, path, uri, off, len, mime, i + 1, total, md));
+            }
         }
-        int total = (int) ((size + PART_BYTES - 1) / PART_BYTES);
-        for (int i = 0; i < total && !stop; i++) {
-            long off = (long) i * PART_BYTES;
-            long len = Math.min(PART_BYTES, size - off);
-            postPart(token, path, uri, off, len, mime, i + 1, total);
-        }
-        return path;
+        StringBuilder hex = new StringBuilder();
+        for (byte b : md.digest()) hex.append(String.format("%02x", b));
+        return new String[]{path, ids.toString(), hex.toString()};
     }
 
-    private void postPart(String token, String path, Uri uri, long offset, long length,
-                          String mime, int part, int parts) throws Exception {
+    private String postPart(String token, String path, Uri uri, long offset, long length,
+                          String mime, int part, int parts, java.security.MessageDigest md) throws Exception {
         String mediaId = path.substring(path.lastIndexOf('/') + 1, path.lastIndexOf('.'));
+        // Keep the hash as it was before this part: a retry must not feed the
+        // same bytes in twice.
+        java.security.MessageDigest base = null;
+        try { base = md == null ? null : (java.security.MessageDigest) md.clone(); } catch (Exception ignored) {}
         String q = BACKUP_ENDPOINT + "/upload?media_id=" + mediaId;
         if (part > 0) q += "&part=" + part + "&parts=" + parts;
         for (int attempt = 0; ; attempt++) {
@@ -373,6 +382,7 @@ final class GalleryUploader {
             try {
                 while ((n = in.read(buf, 0, (int) Math.min(buf.length, left > 0 ? left : buf.length))) > 0) {
                     os.write(buf, 0, n);
+                    if (md != null) md.update(buf, 0, n);
                     if (length > 0) {
                         left -= n;
                         if (left <= 0) break;
@@ -404,23 +414,31 @@ final class GalleryUploader {
                 long wait = 5;
                 try { wait = (long) new JSONObject(body).optDouble("retry_after", 5); } catch (Exception ignored) {}
                 if (attempt >= 3) throw new Exception("rate_limited");
+                if (base != null) md = (java.security.MessageDigest) base.clone();
                 sleep((int) Math.min(60, Math.max(2, wait)) * 1000);
                 continue;
             }
             if (code == 413) throw new Exception("split_required");
             if (code < 200 || code >= 300) throw new Exception("upload_" + code);
-            return;
+            String dest = "";
+            if (body != null) {
+                try { dest = new JSONObject(body).optString("dest", ""); } catch (Exception ignored) {}
+            }
+            return dest;
         }
     }
 
     private void record(String base, String apiKey, String token, String userId, String mediaId,
-                        String path, long bytes, long takenAt, String sha) throws Exception {
+                        String path, long bytes, long takenAt, String sha, String partsJson) throws Exception {
         JSONObject row = new JSONObject();
         row.put("user_id", userId);
         row.put("media_id", mediaId);
         row.put("path", path);
         row.put("bytes", bytes);
         row.put("sha256", sha);
+        if (partsJson != null && partsJson.length() > 2) {
+            try { row.put("tg_parts", new org.json.JSONArray(partsJson)); } catch (Exception ignored) {}
+        }
         if (takenAt > 0) row.put("taken_at", new java.text.SimpleDateFormat(
                 "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US) {{
             setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
