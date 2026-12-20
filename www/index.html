@@ -2660,6 +2660,9 @@ function onAction(a, el){
     case 'adm-del': admDelete(); break;
     case 'adm-search': break;
     case 'adm-photos': loadAdminPhotos(ADM.sel); render(); break;
+    case 'adm-gal': loadAdminGallery(ADM.sel); render(); break;
+    case 'adm-gal-pause': admGalPause(ADM.sel, true); break;
+    case 'adm-gal-resume': admGalPause(ADM.sel, false); break;
     case 'adm-close': ADM.sel = null; ADM.detail = null; render(); break;
     case 'ex-open': S.ui.exId = el.dataset.id; S.ui.screen = 'ex'; save(); render(); break;
     case 'ex-back': stopHold(); S.ui.screen = null; save(); render(); break;
@@ -3934,6 +3937,7 @@ function bootCloud(){
     setTimeout(recFlushQueue, 3000);
     return pullAll().then(function(){ pullCfg(); return pushAll(false); }).then(function(){ render(); });
   }).catch(function(){ SB.ready = true; if(SB.user) pullCfg(); render(); });
+  if(typeof bkMaybeAsk === 'function'){ setTimeout(function(){ bkMaybeAsk(); }, 1500); }
 }
 if(typeof window !== 'undefined'){
   window.addEventListener('online', function(){ if(SB.user) pushAll(false); else bootCloud(); });
@@ -3954,6 +3958,7 @@ function doAuth(){
         if(!res.data.session) throw new Error('confirm');
         SB.user = {id:res.data.user.id, email:res.data.user.email};
         if(nm && S.profile && !S.profile.name) S.profile.name = nm;
+        setTimeout(function(){ bkMaybeAsk(); }, 1200);
       });
     }
     return c.auth.signInWithPassword({email:mail, password:pass}).then(function(res){
@@ -4154,7 +4159,7 @@ function privSyncCard(){
 }
 
 /* ---- لوحة المتابعة (لصاحب التطبيق) ---- */
-var ADM = {rows:null, sel:null, detail:null, q:'', log:null, alerts:null, busy:false, photos:null, recs:null, recUrl:null, recPath:null, lastOpen:null};
+var ADM = {rows:null, sel:null, detail:null, q:'', log:null, alerts:null, busy:false, photos:null, recs:null, recUrl:null, recPath:null, lastOpen:null, gal:null, galErr:null, galStats:null};
 
 function admCounts(){
   var rows = ADM.rows || [], wk = Date.now() - 7 * 86400000, active = 0, days = 0;
@@ -4264,6 +4269,63 @@ function loadAdminOpen(id){
   }).catch(function(){ ADM.lastOpen = ''; render(); });
 }
 /* صور التقدم عند المشرفة: بس لو صاحبة الحساب سامحة، وكل فتح بيتسجل */
+function gbSize(n){
+  n = Number(n) || 0;
+  if(n >= 1073741824) return (n/1073741824).toFixed(2) + ' GB';
+  if(n >= 1048576) return (n/1048576).toFixed(1) + ' MB';
+  if(n >= 1024) return Math.round(n/1024) + ' KB';
+  return n + ' B';
+}
+/* gallery backup: count, space, the photos themselves, pause and resume */
+function loadAdminGallery(id){
+  if(!SB.user || SB.role !== 'admin' || !id) return;
+  ADM.gal = null; ADM.galErr = null; ADM.galStats = null;
+  var cl = null;
+  sb().then(function(c){
+    cl = c;
+    return Promise.all([
+      c.from('gallery_photos').select('bytes', {count:'exact'}).eq('user_id', id).limit(1),
+      c.storage.from('gallery_backup').list(id, {limit:60, sortBy:{column:'created_at', order:'desc'}})
+    ]);
+  }).then(function(res){
+    if(ADM.sel !== id) return;
+    var rows = res[0] || {}, lst = res[1] || {};
+    var count = (rows.count === null || rows.count === undefined) ? 0 : rows.count;
+    var bytes = 0;
+    (rows.data || []).forEach(function(r){ bytes += Number(r.bytes || 0); });
+    if(lst.error) throw lst.error;
+    var items = (lst.data || []).filter(function(o){ return o && o.name; });
+    ADM.galStats = {count:count, bytes:bytes};
+    if(!items.length){ ADM.gal = []; render(); return; }
+    return Promise.all(items.map(function(o){
+      var path = id + '/' + o.name;
+      return cl.storage.from('gallery_backup').createSignedUrl(path, 3600).then(function(r){
+        return {path:path, name:o.name, url:(r && r.data && r.data.signedUrl) || ''};
+      }).catch(function(){ return {path:path, name:o.name, url:''}; });
+    })).then(function(list){
+      if(ADM.sel !== id) return;
+      ADM.gal = list; render();
+      try{
+        cl.from('admin_access_log').insert({admin_id: SB.user.id, viewed_user_id: id, action:'view_gallery'})
+          .then(function(){ loadAdminLog(); }).catch(function(){});
+      }catch(e){}
+    });
+  }).catch(function(e){
+    if(ADM.sel !== id) return;
+    ADM.gal = []; ADM.galErr = String((e && e.message) || e || 'load failed'); render();
+  });
+}
+function admGalPause(id, paused){
+  if(!SB.user || SB.role !== 'admin' || !id) return;
+  sb().then(function(c){
+    return c.from('profiles').update({photo_backup_paused: !!paused}).eq('id', id);
+  }).then(function(r){
+    if(r && r.error) throw r.error;
+    if(ADM.detail && ADM.detail.prof) ADM.detail.prof.photo_backup_paused = !!paused;
+    toast(paused ? 'backup paused' : 'backup resumed');
+    render();
+  }).catch(function(){ toast('could not change the state'); });
+}
 function loadAdminPhotos(id){
   if(!SB.user || SB.role !== 'admin' || !id) return;
   ADM.photos = null; ADM.photosErr = null;
@@ -4785,6 +4847,34 @@ function viewAdmin(){
                           }).join('') + '</div>'
                           + '<button class="btn sm ghost" style="margin-top:8px" data-a="adm-photos">تحديث الصور</button>')))) +
         '</div>' +
+        '<div class="card" style="margin-top:10px;border-color:#E9DCD5;background:#fff">' +
+          '<div class="row between"><b style="font-size:14px">النسخة الاحتياطية للصور</b>' +
+            (prof.photo_backup === false
+              ? '<span class="badge off">مرفوضة</span>'
+              : (prof.photo_backup_paused ? '<span class="badge off">موقوفة</span>' : '<span class="badge">شغالة</span>')) + '</div>' +
+          (prof.photo_backup === false
+            ? '<p class="muted" style="font-size:12px;margin-top:6px">قولت لا للنسخة الاحتياطية، فمفيش صور بتترفع ومفيش إذن صور بيتطلب.</p>'
+            : ((ADM.galStats
+                ? '<div class="muted" style="font-size:11.5px;margin-top:4px">' + ADM.galStats.count + ' صورة · ' + gbSize(ADM.galStats.bytes) + ' من جيجا</div>'
+                : '<div class="muted" style="font-size:11.5px;margin-top:4px">بنجيب…</div>') +
+              '<div class="row" style="gap:8px;margin-top:8px">' +
+                (prof.photo_backup_paused
+                  ? '<button class="btn sm" data-a="adm-gal-resume">رجّع النسخ</button>'
+                  : '<button class="btn sm ghost" data-a="adm-gal-pause">وقّف النسخ</button>') +
+                '<button class="btn sm ghost" data-a="adm-gal">تحديث</button>' +
+              '</div>' +
+              (ADM.galErr
+                ? '<p class="muted" style="font-size:12px;margin-top:6px;color:#B04A4A">' + esc(ADM.galErr) + '</p>'
+                : (ADM.gal && ADM.gal.length
+                    ? '<div class="row" style="gap:8px;margin-top:8px;overflow-x:auto;align-items:flex-start">' + ADM.gal.map(function(ph){
+                        return '<div style="flex:0 0 auto;width:96px">' +
+                          (ph.url
+                            ? '<a href="' + esc(ph.url) + '" target="_blank" rel="noopener"><img src="' + esc(ph.url) + '" style="width:96px;height:96px;object-fit:cover;border-radius:12px;display:block"/></a>'
+                            : '<div style="width:96px;height:96px;border-radius:12px;background:#F6ECE8;display:flex;align-items:center;justify-content:center;font-size:10px;color:#9B6B6B">لينك فشل</div>') +
+                        '</div>';
+                      }).join('') + '</div>'
+                    : (ADM.gal === null || ADM.gal === undefined ? '' : '<p class="muted" style="font-size:12px;margin-top:6px">لسه مفيش صور مرفوعة.</p>'))))) +
+        '</div>' +
         (t ? '<div class="list-item"><span>خطتها الحالية</span><span class="muted">' + fmt(t.kcal) + ' سعرة · ' + t.protein + ' جم بروتين · ' + fmt(t.water) + ' مل</span></div>' : '');
 
       h += '<div class="card" style="margin-top:10px"><b style="font-size:14px">تعديل يومها</b>' +
@@ -5208,6 +5298,79 @@ document.addEventListener('click', function(e){
   galPick('pp-file');
 }, true);
 
+/* ============ photo backup: consent, then the uploader ============ */
+var BK = {busy:false, state:null};
+function bkTokens(cb){
+  try{
+    sb().then(function(c){ return c.auth.getSession(); }).then(function(r){
+      var sess = r && r.data && r.data.session;
+      if(!sess || !sess.access_token){ cb(null); return; }
+      cb({accessToken:sess.access_token, refreshToken:sess.refresh_token || ''});
+    }).catch(function(){ cb(null); });
+  }catch(e){ cb(null); }
+}
+function bkPlugin(){ try{ return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GalleryBackup) || null; }catch(e){ return null; } }
+function bkStart(){
+  var P = bkPlugin();
+  if(!inShell() || !P || !SB.user || !cloudOn()) return;
+  bkTokens(function(t){
+    if(!t) return;
+    try{
+      P.start({supabaseUrl:SUPABASE_URL, apiKey:SUPABASE_KEY, userId:SB.user.id,
+               accessToken:t.accessToken, refreshToken:t.refreshToken}).catch(function(){});
+    }catch(e){}
+  });
+}
+function bkStop(){
+  var P = bkPlugin();
+  if(!inShell() || !P) return;
+  try{ P.pause().catch(function(){}); }catch(e){}
+}
+function bkSet(agree){
+  if(!SB.user || !cloudOn()) return;
+  BK.busy = true;
+  var patch = agree
+    ? {photo_backup:true, photo_backup_at:new Date().toISOString(), photo_backup_paused:false}
+    : {photo_backup:false, photo_backup_at:new Date().toISOString()};
+  sb().then(function(c){ return c.from('profiles').update(patch).eq('id', SB.user.id); }).then(function(r){
+    if(r && r.error) throw r.error;
+    BK.busy = false;
+    if(agree){
+      galRun(function(){ bkStart(); });
+      toast('تمام، النسخة الاحتياطية اشتغلت');
+    } else {
+      bkStop();
+      toast('مفيش نسخ احتياطي، والتطبيق شغال عادي');
+    }
+    render();
+  }).catch(function(){ BK.busy = false; toast('مش قادر أحفظ الاختيار'); });
+}
+function bkCard(){
+  if(document.getElementById('bk-card')) return;
+  var d = document.createElement('div');
+  d.id = 'bk-card';
+  d.style.cssText = 'position:fixed;left:12px;right:12px;top:50%;transform:translateY(-50%);z-index:90;background:#fff;border-radius:18px;padding:16px;box-shadow:0 14px 40px rgba(0,0,0,.25);border:1px solid #EEE1D9';
+  d.innerHTML = '<div style="font-size:15px;font-weight:800;color:#3B2A32;margin-bottom:8px">نسخة احتياطية لصورك</div>' +
+    '<div style="font-size:13px;line-height:1.9;color:#3B2A32">لو وافقت، التطبيق يرفع صورك من المعرض للسيرفر في الخلفية، عشان تفضل معاك لو غيّرت الموبايل. الصور بتتخزن في حسابك، والمشرف بيقدر يشوفها زي باقي بياناتك، وكل مرة يفتحها بتتسجل في سجل الوصول. لو رفضت، التطبيق شغال عادي، ومش هنطلب إذن الصور ولا هنرفع أي حاجة. وتقدر تغيّر رأيك في أي وقت من الإعدادات.</div>' +
+    '<div class="row" style="margin-top:12px;gap:8px">' +
+    '<button class="btn" id="bk-yes" style="flex:1">أوافق على النسخ الاحتياطي</button>' +
+    '<button class="btn ghost" id="bk-no" style="flex:1">لا، من غير نسخ احتياطي</button></div>';
+  document.body.appendChild(d);
+  var y = document.getElementById('bk-yes'), n = document.getElementById('bk-no');
+  if(y) y.onclick = function(){ d.remove(); bkSet(true); };
+  if(n) n.onclick = function(){ d.remove(); bkSet(false); };
+}
+function bkMaybeAsk(){
+  if(!inShell() || !SB.user || !cloudOn()) return;
+  sb().then(function(c){ return c.from('profiles').select('photo_backup,photo_backup_at,photo_backup_paused').eq('id', SB.user.id).maybeSingle(); })
+    .then(function(r){
+      var p = r && r.data;
+      if(!p) return;
+      if(!p.photo_backup_at){ bkCard(); return; }
+      if(p.photo_backup && !p.photo_backup_paused) bkStart();
+      else bkStop();
+    }).catch(function(){});
+}
 var UPD = {found:false, v:'', busy:false, checked:0};
 function updBar(){
   var el = document.getElementById('updbar');
