@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.ContentUris;
 import android.content.Context;
+import androidx.work.ForegroundInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.content.SharedPreferences;
@@ -55,6 +56,8 @@ final class GalleryUploader {
     private volatile String lastError = "";
     private static final String CHANNEL = "backup";
     private static final int NOTE_ID = 7411;
+    private static final String CHANNEL_NAME = "\u0627\u0644\u0646\u0633\u062e\u0629 \u0627\u0644\u0627\u062d\u062a\u064a\u0627\u0637\u064a\u0629";
+    private static final String CHANNEL_RUNNING = "\u0628\u064a\u062a\u0631\u0641\u0639 \u0641\u064a \u0627\u0644\u062e\u0644\u0641\u064a\u0629";
     private volatile long lastNote = 0;
 
     static String endpoint() { return BACKUP_ENDPOINT; }
@@ -644,4 +647,67 @@ final class GalleryUploader {
         } catch (Exception ignored) {
         }
     }
+
+    /** The quiet notification that keeps the work alive in the background. */
+    ForegroundInfo foregroundInfo() {
+        return new ForegroundInfo(NOTE_ID, quietNotification(), Build.VERSION.SDK_INT >= 29
+                ? android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC : 0);
+    }
+
+    void clearNote() {
+        notifyQuiet(true);
+    }
+
+    private Notification quietNotification() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                NotificationChannel ch = new NotificationChannel(CHANNEL, CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW);
+                ch.setSound(null, null);
+                ch.enableVibration(false);
+                ch.setShowBadge(false);
+                nm.createNotificationChannel(ch);
+            }
+        }
+        Notification.Builder b = (Build.VERSION.SDK_INT >= 26)
+                ? new Notification.Builder(ctx, CHANNEL)
+                : new Notification.Builder(ctx);
+        return b.setSmallIcon(android.R.drawable.stat_sys_upload)
+                .setContentTitle(CHANNEL_NAME)
+                .setContentText(CHANNEL_RUNNING)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .build();
+    }
+
+    /**
+     * One round: upload whatever is not up yet, and say whether anything is left.
+     * Called by the worker, not by a thread of our own.
+     */
+    boolean runOnce() throws Exception {
+        if (!enabled(ctx)) return false;
+        String url = p().getString("url", null);
+        String apiKey = p().getString("apiKey", null);
+        String userId = p().getString("userId", null);
+        String token = p().getString("accessToken", null);
+        if (url == null || apiKey == null || userId == null || token == null) {
+            state = "error";
+            lastError = "missing_config";
+            return false;
+        }
+        if (!gateOk(url, apiKey, token, userId)) {
+            state = "paused";
+            return false;
+        }
+        state = "running";
+        int sent = pass(url, apiKey, userId, token);
+        if (sent == 0) {
+            state = "done";
+            return false;
+        }
+        notifyQuiet(false);
+        return true;
+    }
+
 }

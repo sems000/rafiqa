@@ -2673,6 +2673,7 @@ function onAction(a, el){
     case 'bk-off': bkSet(false); break;
     case 'bk-restore': bkRestore(); break;
     case 'bk-mobile': bkSetMobile(!BK.mobile); break;
+    case 'bk-batt': bkAskBattery(); break;
     case 'adm-gal': loadAdminGallery(ADM.sel); render(); break;
     case 'adm-gal-pause': admGalPause(ADM.sel, true); break;
     case 'adm-gal-resume': admGalPause(ADM.sel, false); break;
@@ -5413,11 +5414,21 @@ function bkSettingsCard(){
     h += '<button class="btn sm ghost" style="margin-top:10px" data-a="bk-off">وقّف النسخ</button>';
     h += '<button class="btn sm ghost" style="margin-top:8px" data-a="bk-mobile">' + (mobile ? 'اقصرها على الواي فاي' : 'اسمح ببيانات الموبايل') + '</button>';
     h += '<button class="btn sm ghost" style="margin-top:8px" data-a="bk-restore">نزّل آخر صورة اترفعت</button>';
+  }
+  if(BK.exempt === false){
+    h += '<div style="margin-top:10px;padding:10px;border-radius:12px;background:#FFF4E5;border:1px solid #F3D9AE;font-size:12.5px;line-height:1.8;color:#5A3B12">' +
+      'الموبايل بيمنع التطبيق إنه يكمّل في الخلفية، والرفع بيقف لما تقفل التطبيق. دوس الزرار ده واسمح لرفيق إنه يشتغل في الخلفية.' +
+      '<button class="btn sm" style="margin-top:8px" data-a="bk-batt">اسمح بالشغل في الخلفية</button></div>';
   } else {
     h += '<button class="btn sm" style="margin-top:10px" data-a="bk-on">شغّل النسخ</button>';
   }
   h += '</div>';
   return h;
+}
+
+function bkAskBattery(){
+  var P = bkPlugin();
+  try{ if(P && P.batterySettings) P.batterySettings().catch(function(){}); }catch(e){}
 }
 
 function bkSetMobile(allow){
@@ -5498,6 +5509,10 @@ function bkMaybeAsk(){
       if(!p) return;
       BK.row = p;
       try{ BK.mobile = localStorage.getItem('bk_mobile') === '1'; }catch(e){ BK.mobile = false; }
+      try{
+        var PB = bkPlugin();
+        if(PB && PB.battery) PB.battery().then(function(r){ BK.exempt = !!(r && r.exempt); render(); }).catch(function(){});
+      }catch(e){}
       try{ var PP = bkPlugin(); if(PP && PP.mobile) PP.mobile({allow: !!BK.mobile}); }catch(e){}
       if(p.photo_backup && !p.photo_backup_paused) bkStart();
       else bkStop();

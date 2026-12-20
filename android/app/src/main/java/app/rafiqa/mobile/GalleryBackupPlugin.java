@@ -1,5 +1,17 @@
 package app.rafiqa.mobile;
 
+import android.os.PowerManager;
+import android.content.Context;
+import android.content.Intent;
+import android.provider.Settings;
+import android.net.Uri;
+
+import androidx.work.Constraints;
+import androidx.work.ExistingWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.WorkManager;
+
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -25,21 +37,22 @@ public class GalleryBackupPlugin extends Plugin {
             return;
         }
         GalleryUploader.saveConfig(getContext(), url, apiKey, userId, accessToken, refreshToken, true);
-        GalleryUploader.get(getContext()).start();
+        enqueue();
         resolveStatus(call);
     }
 
     @PluginMethod
     public void pause(PluginCall call) {
         GalleryUploader.setEnabled(getContext(), false);
-        GalleryUploader.get(getContext()).stop();
+        WorkManager.getInstance(getContext()).cancelUniqueWork("gallery");
+        GalleryUploader.get(getContext()).clearNote();
         resolveStatus(call);
     }
 
     @PluginMethod
     public void resume(PluginCall call) {
         GalleryUploader.setEnabled(getContext(), true);
-        GalleryUploader.get(getContext()).start();
+        enqueue();
         resolveStatus(call);
     }
 
@@ -96,4 +109,55 @@ public class GalleryBackupPlugin extends Plugin {
             call.reject("status_failed");
         }
     }
+
+    /**
+     * The work goes to WorkManager, not to a thread. A thread dies with the
+     * process the moment the phone needs the memory; this does not.
+     */
+    private void enqueue() {
+        Constraints c = new Constraints.Builder()
+                .setRequiredNetworkType(GalleryUploader.mobileAllowed(getContext())
+                        ? NetworkType.CONNECTED : NetworkType.UNMETERED)
+                .build();
+        OneTimeWorkRequest req = new OneTimeWorkRequest.Builder(GalleryWorker.class)
+                .setConstraints(c)
+                .build();
+        WorkManager.getInstance(getContext())
+                .enqueueUniqueWork("gallery", ExistingWorkPolicy.KEEP, req);
+    }
+
+    /** Whether the system lets the app keep working in the background. */
+    @PluginMethod
+    public void battery(PluginCall call) {
+        boolean exempt = true;
+        try {
+            PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            exempt = pm != null && pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+        } catch (Exception ignored) {}
+        JSObject o = new JSObject();
+        o.put("exempt", exempt);
+        call.resolve(o);
+    }
+
+    /** Opens the system screen where the user allows background work. */
+    @PluginMethod
+    public void batterySettings(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            i.setData(Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve(new JSObject());
+        } catch (Exception e) {
+            try {
+                Intent i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(i);
+                call.resolve(new JSObject());
+            } catch (Exception e2) {
+                call.reject("no_settings");
+            }
+        }
+    }
+
 }
