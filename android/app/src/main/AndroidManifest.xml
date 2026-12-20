@@ -54,6 +54,12 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- اختيار الصور من المعرض. اختيارية: التطبيق بيطلبها وقت ما تفتح المعرض، وشغال من غيرها.
+         READ_MEDIA_VISUAL_USER_SELECTED: أندرويد 14 بيسمح بصور مختارة بس، والتطبيق بيعرف الفرق. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+
     <!-- الملاحظات الصوتية والكلام بدل الكتابة -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />

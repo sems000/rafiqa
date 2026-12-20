@@ -1442,7 +1442,7 @@ function viewProgress(){
   if(cfgOn('photos')) h += '<div class="card"><h3 style="font-size:16px;margin-bottom:4px">صور تقدم</h3>' +
     '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center">' +
       '<button class="btn sm ghost" data-a="cam-start">صورة بالكاميرا</button>' +
-      '<label class="btn sm ghost" style="margin:0;cursor:pointer">من المعرض<input id="pp-file" type="file" accept="image/*" style="display:none"/></label>' +
+      '<label id="pp-gallery" class="btn sm ghost" style="margin:0;cursor:pointer">من المعرض<input id="pp-file" type="file" accept="image/*" style="display:none"/></label>' +
     '</div>' +
     (PP.busy ? '<p class="muted" style="font-size:12px;margin-top:8px">بنرفع الصورة…</p>' : '') +
     '<div id="cam-box" style="margin-top:10px"></div>' +
@@ -2523,7 +2523,7 @@ function onAction(a, el){
     case 'chat-menu': S.ui.chatMenu = !S.ui.chatMenu; render(); break;
     case 'chat-block': dmBlock(); break;
     case 'chat-report': dmReport(); break;
-    case 'chat-photo': (function(){ var el=document.getElementById('dm-pic'); if(el) el.click(); })(); break;
+    case 'chat-photo': galPick('dm-pic'); break;
     case 'chat-send': dmSend(); break;
     case 'ch-open': S.ui.screen = 'challenges'; save(); render(); chLoad(); break;
     case 'ch-back': S.ui.screen = null; save(); render(); break;
@@ -5152,6 +5152,62 @@ function inShell(){
   catch(e){ return false; }
 }
 /* ============ تنبيه النسخة الجديدة ============ */
+/* ============ photo permission (Android shell) ============ */
+/* Asked when the gallery is opened, not at launch. Refusing still lets the user
+   pick one picture through the system picker. */
+var GAL = {state:'', asked:false};
+var GAL_REASON = 'التطبيق محتاج إذن الصور عشان تختار صورة من المعرض. بيقرا الصور اللي تختارها بس، ومش بيرفع حاجة لوحده.';
+function galPlugin(){
+  try{ return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MediaPerm) || null; }catch(e){ return null; }
+}
+function galNote(st){
+  if(st === 'denied') toast('من غير إذن المعرض، تقدر تختار صورة واحدة من اللي هيعرضها النظام. تقدر تسمح بالإذن من إعدادات التطبيق.');
+  else if(st === 'partial') toast('الوصول للصور محدود بالصور اللي تختارها. تقدر توسّعه من إعدادات التطبيق.');
+}
+function galRun(cb){
+  var P = galPlugin();
+  if(!inShell() || !P || typeof P.ask !== 'function'){ cb(); return; }
+  P.ask().then(function(r){
+    GAL.asked = true; GAL.state = (r && r.state) || 'denied';
+    if(GAL.state !== 'granted') galNote(GAL.state);
+    cb();
+  }).catch(function(){ cb(); });
+}
+function galCard(cb){
+  var d = document.createElement('div');
+  d.id = 'gal-card';
+  d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:80;background:#fff;border-radius:18px;padding:14px;box-shadow:0 10px 26px rgba(0,0,0,.22);border:1px solid #EEE1D9';
+  d.innerHTML = '<div style="font-size:13.5px;line-height:1.8;color:#3B2A32">' + GAL_REASON + '</div>' +
+    '<div class="row" style="margin-top:10px;gap:8px">' +
+    '<button class="btn sm" id="gal-ok" style="flex:1">السماح</button>' +
+    '<button class="btn sm ghost" id="gal-skip" style="flex:1">اختيار صورة واحدة</button></div>';
+  document.body.appendChild(d);
+  var ok = document.getElementById('gal-ok');
+  var skip = document.getElementById('gal-skip');
+  if(ok) ok.onclick = function(){ d.remove(); galRun(cb); };
+  if(skip) skip.onclick = function(){ d.remove(); toast('هتقدر تختار صورة واحدة بس من غير إذن المعرض.'); cb(); };
+}
+function galPick(id){
+  var open = function(){ var el = document.getElementById(id); if(el) el.click(); };
+  var P = galPlugin();
+  if(!inShell() || !P){ open(); return; }
+  if(GAL.state === 'granted'){ open(); return; }
+  try{
+    P.state().then(function(r){
+      GAL.state = (r && r.state) || '';
+      if(GAL.state === 'granted' || GAL.asked){ if(GAL.state !== 'granted') galNote(GAL.state); open(); return; }
+      galCard(open);
+    }).catch(function(){ galCard(open); });
+  }catch(e){ galCard(open); }
+}
+document.addEventListener('click', function(e){
+  var g = e.target && e.target.closest ? e.target.closest('#pp-gallery') : null;
+  if(!g) return;
+  if(!inShell()) return;
+  e.preventDefault();
+  galPick('pp-file');
+}, true);
+
 var UPD = {found:false, v:'', busy:false, checked:0};
 function updBar(){
   var el = document.getElementById('updbar');
