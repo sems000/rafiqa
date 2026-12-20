@@ -91,7 +91,7 @@ export default {
       const key = `idx:${user.id}:${mediaId}:${part || 1}`;
       await env.INDEX.put(key, JSON.stringify({
         path, mime, part: part || 1, parts: parts || 1, dest, at: new Date().toISOString()
-      }));
+      }), { metadata: { part: part || 1, dest } });
     }
     if (dest.startsWith('wait:')) {
       return json({ error: 'rate_limited', retry_after: Number(dest.slice(5)) || 5 }, 429);
@@ -397,9 +397,23 @@ async function sendList(env, chat, page) {
 }
 
 async function partsOf(env, uid, media) {
+  // Older keys were written with the destination only in the value, never in
+  // metadata, so a tap on those found nothing. Read both places.
   const r = await env.INDEX.list({ prefix: `idx:${uid}:${media}:` });
-  const parts = r.keys.map((k) => ({ n: Number(k.metadata && k.metadata.part) || 1, dest: (k.metadata || {}).dest }))
-    .filter((x) => x.dest);
+  const parts = [];
+  for (const k of r.keys) {
+    const md = k.metadata || {};
+    let dest = md.dest;
+    let n = Number(md.part) || 0;
+    if (!dest) {
+      const v = await env.INDEX.get(k.name, 'json').catch(() => null);
+      if (v) {
+        dest = v.dest;
+        if (!n) n = Number(v.part) || 0;
+      }
+    }
+    if (dest && !String(dest).startsWith('wait:')) parts.push({ n: n || parts.length + 1, dest });
+  }
   parts.sort((a, b) => a.n - b.n);
   return parts.map((x) => x.dest);
 }
@@ -414,26 +428,52 @@ async function sendPicked(env, chat, short) {
   const sumRaw = await env.INDEX.get(`sum:${uid}:${media}`);
   const sum = sumRaw ? JSON.parse(sumRaw) : null;
   const parts = await partsOf(env, uid, media);
+  const name = String((sum && sum.path) || media).split('/').pop();
   if (!parts.length) {
-    await tg(env, 'sendMessage', { chat_id: chat, text: 'That file has no parts on record.' });
+    await tg(env, 'sendMessage', {
+      chat_id: chat,
+      text: `${name} is in the list, but the archive has no stored copy of it on record, ` +
+            `so there is nothing to send. Upload it once more and it will be stored fresh.`
+    });
     return;
   }
-  const name = String((sum && sum.path) || media).split('/').pop();
   const bytes = (sum && sum.bytes) || 0;
+  const nParts = (sum && Number(sum.parts)) || parts.length;
 
-  if (bytes && bytes <= 50 * 1024 * 1024) {
+  if (nParts <= 1 && bytes && bytes <= 50 * 1024 * 1024) {
     // Small enough for the bot to hand over directly: join here, send once.
-    const buf = new Uint8Array(bytes);
-    let off = 0;
-    for (const d of parts) {
-      const b = await partBytes(env, d);
-      buf.set(b, off);
-      off += b.length;
+    let buf;
+    try {
+      buf = new Uint8Array(bytes);
+      let off = 0;
+      for (const d of parts) {
+        const b = await partBytes(env, d);
+        if (off + b.length > buf.length) throw new Error('size_mismatch');
+        buf.set(b, off);
+        off += b.length;
+      }
+      if (off !== bytes) throw new Error('short_read');
+    } catch (e) {
+      await tg(env, 'sendMessage', {
+        chat_id: chat,
+        text: `${name} is in the list, but the copy Telegram was holding for it is gone ` +
+              `(the message behind it no longer exists), so it cannot be sent again. ` +
+              `Upload it once more and it will be stored fresh.`
+      });
+      return;
     }
     const fd = new FormData();
     fd.append('chat_id', String(chat));
     fd.append('document', new File([buf], name, { type: (sum && sum.mime) || 'application/octet-stream' }));
-    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendDocument`, { method: 'POST', body: fd });
+    const sent = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendDocument`, { method: 'POST', body: fd });
+    if (!sent.ok) {
+      const why = await sent.text().catch(() => '');
+      await tg(env, 'sendMessage', {
+        chat_id: chat,
+        text: `${name} is stored, but Telegram refused to hand it back just now. ` +
+              `Try the tap again in a minute. (${String(why).slice(0, 120)})`
+      });
+    }
     return;
   }
 
@@ -472,7 +512,18 @@ async function downloadByToken(env, url) {
   await env.INDEX.delete(useKey);
 
   const parts = await partsOf(env, uid, media);
-  if (!parts.length) return new Response('missing', { status: 404 });
+  if (!parts.length) {
+    return new Response('The archive has no stored copy of this file on record.', { status: 404 });
+  }
+  for (const d of parts) {
+    const fileId = String(d).split(':')[2] || '';
+    const meta = fileId
+      ? await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${encodeURIComponent(fileId)}`).then((r) => r.json()).catch(() => ({ ok: false }))
+      : { ok: false };
+    if (!meta.ok) {
+      return new Response('Telegram no longer has the stored copy of this file. Upload it again.', { status: 410 });
+    }
+  }
   let i = 0;
   const stream = new ReadableStream({
     async pull(controller) {
