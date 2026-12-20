@@ -7,8 +7,8 @@ android {
         applicationId "app.rafiqa.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode (System.getenv('RAFIQA_VERSION_CODE') ?: '1').toInteger()
-        versionName (System.getenv('RAFIQA_VERSION_NAME') ?: '1.0')
+        versionCode = ((System.getenv('RAFIQA_VERSION_CODE') ?: '1') as String).toInteger()
+        versionName = (System.getenv('RAFIQA_VERSION_NAME') ?: '1.0')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // WebRTC ships one native library per ABI. x86 builds are emulator-only and are left out.
         ndk {

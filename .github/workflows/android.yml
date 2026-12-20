@@ -28,7 +28,7 @@ jobs:
 
       - name: Restore the shared signing key
         env:
-          KEYSTORE_B64: ${{ vars.RAFIQA_KEYSTORE_B64 }}
+          KEYSTORE_B64: ${{ secrets.RAFIQA_KEYSTORE_B64 }}
         run: |
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/rafiqa.jks"
           test -s "$RUNNER_TEMP/rafiqa.jks"
@@ -60,9 +60,9 @@ jobs:
       - name: Build debug APK
         env:
           RAFIQA_STORE_FILE: ${{ runner.temp }}/rafiqa.jks
-          RAFIQA_STORE_PASS: ${{ vars.RAFIQA_KEYSTORE_PASS }}
-          RAFIQA_KEY_ALIAS: ${{ vars.RAFIQA_KEY_ALIAS }}
-          RAFIQA_KEY_PASS: ${{ vars.RAFIQA_KEY_PASS }}
+          RAFIQA_STORE_PASS: ${{ secrets.RAFIQA_KEYSTORE_PASS }}
+          RAFIQA_KEY_ALIAS: ${{ secrets.RAFIQA_KEY_ALIAS }}
+          RAFIQA_KEY_PASS: ${{ secrets.RAFIQA_KEY_PASS }}
         run: |
           cd android
           chmod +x gradlew
