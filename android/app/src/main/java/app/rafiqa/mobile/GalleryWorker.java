@@ -29,8 +29,15 @@ public class GalleryWorker extends Worker {
         try {
             for (int round = 0; round < 200; round++) {
                 if (isStopped()) break;
-                boolean more = up.runOnce();
-                if (!more) return Result.success();
+                int r = up.runOnce();
+                if (r == GalleryUploader.ROUND_DONE) return Result.success();
+                if (r == GalleryUploader.ROUND_RETRY) {
+                    // Nothing went up and it was not because there is nothing left:
+                    // either the bot has saving stopped, or the network or the server
+                    // failed. Come back for the same photos later instead of
+                    // finishing the work and going quiet until the app is opened.
+                    return Result.retry();
+                }
             }
             return Result.retry();
         } catch (Exception e) {

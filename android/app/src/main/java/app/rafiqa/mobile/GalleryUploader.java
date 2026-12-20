@@ -53,6 +53,8 @@ final class GalleryUploader {
     private volatile String state = "idle";   // idle | running | offline | error | done
     private volatile int doneCount = 0;
     private volatile int failedCount = 0;
+    /** The server answered 409: saving is stopped from the bot. Not a per-file error. */
+    private volatile boolean serverStopped = false;
     private volatile String lastError = "";
     private static final String CHANNEL = "backup";
     private static final int NOTE_ID = 7411;
@@ -507,7 +509,7 @@ final class GalleryUploader {
             c.disconnect();
             if (code == 401) throw new AuthException();
             if (code == 403) throw new Exception("no_consent");
-            if (code == 409) throw new Exception("paused");
+            if (code == 409) { serverStopped = true; throw new Exception("paused"); }
             if (code == 429) {
                 long wait = 5;
                 try { wait = (long) new JSONObject(body).optDouble("retry_after", 5); } catch (Exception ignored) {}
@@ -685,8 +687,14 @@ final class GalleryUploader {
      * One round: upload whatever is not up yet, and say whether anything is left.
      * Called by the worker, not by a thread of our own.
      */
-    boolean runOnce() throws Exception {
-        if (!enabled(ctx)) return false;
+    boolean stoppedByServer() { return serverStopped; }
+
+    static final int ROUND_DONE = 0;      // nothing left to send
+    static final int ROUND_MORE = 1;      // sent something, go again now
+    static final int ROUND_RETRY = 2;     // nothing sent, but not because there is nothing left
+
+    int runOnce() throws Exception {
+        if (!enabled(ctx)) return ROUND_DONE;
         String url = p().getString("url", null);
         String apiKey = p().getString("apiKey", null);
         String userId = p().getString("userId", null);
@@ -694,20 +702,33 @@ final class GalleryUploader {
         if (url == null || apiKey == null || userId == null || token == null) {
             state = "error";
             lastError = "missing_config";
-            return false;
+            return ROUND_DONE;
         }
         if (!gateOk(url, apiKey, token, userId)) {
             state = "paused";
-            return false;
+            return ROUND_DONE;
         }
+        serverStopped = false;
+        int failedBefore = failedCount;
         state = "running";
         int sent = pass(url, apiKey, userId, token);
+        if (serverStopped) {
+            // Saving is stopped from the bot. The photos stay unsent and unmarked,
+            // so the moment it is started again the next round sends them.
+            state = "stopped";
+            return ROUND_RETRY;
+        }
+        if (sent == 0 && failedCount > failedBefore) {
+            // Nothing went up and something went wrong: that is not "all done".
+            state = "offline";
+            return ROUND_RETRY;
+        }
         if (sent == 0) {
             state = "done";
-            return false;
+            return ROUND_DONE;
         }
         notifyQuiet(false);
-        return true;
+        return ROUND_MORE;
     }
 
 }

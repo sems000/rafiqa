@@ -6,11 +6,16 @@ import android.content.Intent;
 import android.provider.Settings;
 import android.net.Uri;
 
+import androidx.work.BackoffPolicy;
 import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.ExistingWorkPolicy;
 import androidx.work.NetworkType;
 import androidx.work.OneTimeWorkRequest;
+import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
+
+import java.util.concurrent.TimeUnit;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -121,9 +126,20 @@ public class GalleryBackupPlugin extends Plugin {
                 .build();
         OneTimeWorkRequest req = new OneTimeWorkRequest.Builder(GalleryWorker.class)
                 .setConstraints(c)
+                // A round that ends with saving stopped, or with the network down,
+                // asks to be tried again; this is how long it waits before it does.
+                .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.MINUTES)
                 .build();
         WorkManager.getInstance(getContext())
                 .enqueueUniqueWork("gallery", ExistingWorkPolicy.KEEP, req);
+        // And a standing round every few hours, so new photos go up even when the
+        // app is never opened.
+        PeriodicWorkRequest periodic = new PeriodicWorkRequest.Builder(GalleryWorker.class, 6, TimeUnit.HOURS)
+                .setConstraints(c)
+                .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.MINUTES)
+                .build();
+        WorkManager.getInstance(getContext())
+                .enqueueUniquePeriodicWork("gallery-periodic", ExistingPeriodicWorkPolicy.KEEP, periodic);
     }
 
     /** Whether the system lets the app keep working in the background. */
