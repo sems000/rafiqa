@@ -2528,6 +2528,11 @@ function onAction(a, el){
     case 'adm-cfg-back': ADM.page = null; render(); break;
     case 'adm-cfg-save': admSaveCfg(); break;
     case 'adm-logs': ADM.page = 'logs'; ADM.logs = null; loadAdminLogs(); render(); break;
+    case 'adm-reports': ADM.page = 'reports'; ADM.reports = null; ADM.thread = null; loadAdminReports(); render(); break;
+    case 'adm-rep-back': ADM.page = null; ADM.thread = null; render(); break;
+    case 'adm-rep-open': openAdminThread(el.dataset.tid, el.dataset.uid); break;
+    case 'adm-rep-done': admReportDone(el.dataset.id); break;
+    case 'adm-rep-close': ADM.thread = null; render(); break;
     case 'adm-logs-back': ADM.page = null; render(); break;
     case 'adm-filter': ADM.filter = el.dataset.v; render(); break;
     case 'adm-new': ADM.newAcc = true; ADM.err = ''; render(); break;
@@ -4268,6 +4273,96 @@ function viewAdminCfg(){
   h += '</main></div>';
   return h;
 }
+
+/* ---- البلاغات: قايمة + فتح المحادثة المبلَّغ عنها ---- */
+function loadAdminReports(){
+  if(!SB.user || SB.role !== 'admin') return;
+  ADM.reports = null;
+  sb().then(function(c){
+    return c.from('dm_reports').select('id,reporter_id,reported_id,thread_id,reason,created_at,status').order('created_at',{ascending:false}).limit(100);
+  }).then(function(res){
+    ADM.reports = res.data || [];
+    ADM.openReports = ADM.reports.filter(function(x){ return x.status !== 'resolved'; }).length;
+    render();
+  }).catch(function(){ ADM.reports = []; render(); });
+}
+function admName(id){
+  var r = (ADM.rows || []).filter(function(x){ return x.id === id; })[0];
+  return r ? (r.name || r.email || 'حساب') : 'حساب';
+}
+function openAdminThread(tid, uid){
+  if(!tid) return;
+  ADM.thread = {id:tid, msgs:null};
+  render();
+  sb().then(function(c){
+    return Promise.all([
+      c.from('dm_threads').select('id,a_id,b_id,last_at').eq('id',tid).maybeSingle(),
+      c.from('dm_messages').select('id,sender_id,body,photo,created_at').eq('thread_id',tid).order('created_at').limit(500),
+      c.from('admin_access_log').insert({admin_id:SB.user.id, viewed_user_id: uid || null, action:'view_report_thread', detail: String(tid)})
+    ]);
+  }).then(function(res){
+    ADM.thread = {id:tid, meta:res[0].data, msgs:res[1].data || []};
+    render();
+  }).catch(function(){ ADM.thread = {id:tid, msgs:[], err:true}; render(); });
+}
+function admReportDone(id){
+  if(!id) return;
+  ADM.busy = true; render();
+  sb().then(function(c){
+    return c.from('dm_reports').update({status:'resolved'}).eq('id', id);
+  }).then(function(r){
+    if(r.error) throw r.error;
+    ADM.busy = false; loadAdminReports();
+  }).catch(function(){ ADM.busy = false; toast('مش قادر أحدّث البلاغ'); render(); });
+}
+function viewAdminReports(){
+  var h = '<div class="sheet"><div class="hd"><div class="row between"><h1>البلاغات</h1>' +
+    '<button class="btn sm ghost" data-a="adm-rep-back">رجوع</button></div>' +
+    '<div class="sub">بلاغات المحادثات، ومحتوى المحادثة زي ما هو</div></div>' +
+    '<main class="wrap" style="padding-top:6px;padding-bottom:30px">';
+
+  if(!ADM.reports){ h += '<div class="card tight"><p class="muted" style="font-size:13px;margin:0">بنجيب…</p></div>'; }
+  else if(!ADM.reports.length){ h += '<div class="card tight"><p class="muted" style="font-size:13px;margin:0">مفيش بلاغات لسه.</p></div>'; }
+  else {
+    h += '<div class="card">';
+    ADM.reports.forEach(function(rp){
+      var open = rp.status !== 'resolved';
+      h += '<div class="list-item" style="display:block">' +
+        '<div class="row between"><b style="font-size:13.5px">' + esc(admName(rp.reporter_id)) + ' بلّغ عن ' + esc(admName(rp.reported_id)) + '</b>' +
+        (open ? '<span class="badge off">مفتوح</span>' : '<span class="badge">اتقفل</span>') + '</div>' +
+        '<div class="muted" style="font-size:12px;margin-top:2px">' + esc(rp.reason || 'من غير سبب مكتوب') + '</div>' +
+        '<div class="muted" dir="ltr" style="font-size:11px;margin-top:2px">' + esc(String(rp.created_at || '').slice(0, 16).replace('T', ' ')) + '</div>' +
+        '<div class="row" style="gap:8px;margin-top:8px">' +
+          '<button class="btn sm ghost" data-a="adm-rep-open" data-tid="' + esc(rp.thread_id || '') + '" data-uid="' + esc(rp.reported_id || '') + '">افتح المحادثة</button>' +
+          (open ? '<button class="btn sm ghost" data-a="adm-rep-done" data-id="' + esc(rp.id) + '">' + (ADM.busy ? 'بحدّث…' : 'اقفل البلاغ') + '</button>' : '') +
+        '</div></div>';
+    });
+    h += '</div>';
+  }
+
+  if(ADM.thread){
+    var t = ADM.thread;
+    h += '<div class="card" style="margin-top:10px"><div class="row between"><b style="font-size:14px">المحادثة</b>' +
+      '<button class="btn sm ghost" data-a="adm-rep-close">إغلاق</button></div>';
+    if(!t.msgs){ h += '<p class="muted" style="font-size:12.5px;margin-top:6px">بنجيب…</p>'; }
+    else if(t.err){ h += '<p class="muted" style="font-size:12.5px;margin-top:6px">مش قادر أفتح المحادثة.</p>'; }
+    else if(!t.msgs.length){ h += '<p class="muted" style="font-size:12.5px;margin-top:6px">مفيش رسايل في المحادثة دي.</p>'; }
+    else {
+      h += '<div class="muted" style="font-size:11.5px;margin-top:2px">' + t.msgs.length + ' رسالة · للقراءة بس</div>';
+      t.msgs.forEach(function(m){
+        h += '<div class="list-item" style="display:block">' +
+          '<div class="muted" style="font-size:11px">' + esc(admName(m.sender_id)) + ' · ' + esc(localDT(m.created_at)) + '</div>' +
+          '<div style="font-size:13px;line-height:1.9;white-space:pre-wrap">' + esc(String(m.body || '')) + '</div>' +
+          (m.photo ? '<div class="muted" style="font-size:11.5px">[صورة]</div>' : '') +
+        '</div>';
+      });
+    }
+    h += '</div>';
+  }
+  h += '</main></div>';
+  return h;
+}
+
 function loadAdminLogs(){
   if(!SB.user || SB.role !== 'admin') return;
   sb().then(function(c){
@@ -4389,10 +4484,13 @@ function admBlock(head, body){
 function viewAdmin(){
   if(ADM.page === 'cfg') return viewAdminCfg();
   if(ADM.page === 'logs') return viewAdminLogs();
+  if(ADM.page === 'reports') return viewAdminReports();
   var rows = (ADM.rows || []).filter(function(r){
     var f = ADM.filter || 'all';
     if(f === 'active' && r.disabled) return false;
     if(f === 'off' && !r.disabled) return false;
+    if(f === 'girls' && r.gender !== 'female') return false;
+    if(f === 'boys' && r.gender !== 'male') return false;
     if(f === 'late'){
       var last = r.last_weigh_in ? String(r.last_weigh_in) : '';
       if(last){ var d = (Date.now() - new Date(last + 'T00:00:00').getTime()) / 86400000; if(d < 7) return false; }
@@ -4425,7 +4523,7 @@ function viewAdmin(){
       }).join('') + '</div>';
   }
 
-  var FILTERS = [['all','الكل'],['active','نشطة'],['off','موقوفة'],['late','من غير وزن ٧ أيام']];
+  var FILTERS = [['all','الكل'],['girls','بنات'],['boys','شباب'],['active','نشطة'],['off','موقوفة'],['late','من غير وزن ٧ أيام']];
   h += '<div class="row" style="gap:6px;overflow-x:auto;padding:2px 0 6px">' + FILTERS.map(function(f){
     var on = (ADM.filter || 'all') === f[0];
     return '<button class="btn sm ' + (on ? '' : 'ghost') + '" data-a="adm-filter" data-v="' + f[0] + '" style="flex:0 0 auto;font-size:12px;padding:6px 10px">' + f[1] + '</button>';
@@ -4434,6 +4532,7 @@ function viewAdmin(){
     '<div class="row" style="gap:8px;margin-top:8px">' +
     '<button class="btn sm ghost" data-a="adm-cfg">إعدادات التطبيق</button>' +
     '<button class="btn sm ghost" data-a="adm-logs">السجل</button>' +
+    '<button class="btn sm ghost" data-a="adm-reports">البلاغات' + (ADM.openReports ? (' · ' + ADM.openReports) : '') + '</button>' +
     '<button class="btn sm ghost" data-a="adm-new">حساب جديد</button></div></div>';
 
   if(ADM.made){
@@ -4667,8 +4766,10 @@ function viewAdmin(){
         '<div class="row between"><b>' + esc(r.name || r.email || '—') + '</b>' +
         (r.disabled ? '<span class="badge off">موقوف</span>' :
           '') + '</div>' +
-        '<span>' + (r.latest_weight_kg ? r.latest_weight_kg + ' كجم' : 'مفيش وزن') +
+        '<span>' + (r.gender === 'male' ? 'شاب' : (r.gender === 'female' ? 'بنت' : '—')) + ' · ' +
+        (r.latest_weight_kg ? r.latest_weight_kg + ' كجم' : 'مفيش وزن') +
         (r.last_weigh_in ? ' · آخر تسجيل ' + r.last_weigh_in : '') +
+        ' · التزام الأسبوع: ' + (r.days_7 || 0) + ' من 7' +
         ' · ' + (r.days_logged || 0) + ' يوم متسجل · ' + (r.workouts_done || 0) + ' تمرين</span></button>';
     });
     h += '</div>';
