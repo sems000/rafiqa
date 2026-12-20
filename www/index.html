@@ -552,15 +552,26 @@ var GM_RULES = [
   [/انزلي/g,'انزل'],[/اطلعي/g,'اطلع'],[/بدّلي/g,'بدّل'],[/مدّي/g,'مدّ'],[/نزّلي/g,'نزّل'],
   [/دوّسي/g,'دوّس'],[/اتني/g,'اثني'],[/ارتفعي/g,'ارتفع'],[/اتنفسي/g,'اتنفس'],[/بصي/g,'بص'],
   [/اسألي/g,'اسأل'],[/سيبي/g,'سيب'],[/هاتي/g,'هات'],[/حافظي/g,'حافظ'],[/ركزي/g,'ركز'],
+  [/يومها/g,'يومه'],[/خطتها/g,'خطته'],[/وزنها/g,'وزنه'],[/بياناتها/g,'بياناته'],[/سجلها/g,'سجله'],
+  [/حسابها/g,'حسابه'],[/فتحتها/g,'فتحه'],[/فتحتو/g,'فتحه'],[/بيدعمها/g,'بيدعمه'],[/بتاعتها/g,'بتاعته'],
+  [/اسمها/g,'اسمه'],[/حالتها/g,'حالته'],[/تفتحها/g,'تفتحه'],[/تسجلها/g,'تسجله'],[/عليها/g,'عليه'],
+  [/معاها/g,'معاه'],[/ليها/g,'ليه'],[/عندها/g,'عنده'],[/بيها/g,'بيه'],[/وصلها/g,'وصله'],
   [/ماشية/g,'ماشي'],[/كمّلتِ/g,'كمّلت'],[/تقدرِ/g,'تقدر'],[/كمّلت/g,'كمّلت'],
   [/يكي/g,'يك']
 ];
-function gm(s){
+function gx(s, male){
   if(s === null || s === undefined) return s;
-  try{ if(!isMale()) return s; }catch(e){ return s; }
+  if(!male) return s;
   var t = String(s);
   for(var i=0;i<GM_RULES.length;i++) t = t.replace(GM_RULES[i][0], GM_RULES[i][1]);
   return t;
+}
+function gm(s){
+  try{ return gx(s, isMale()); }catch(e){ return s; }
+}
+/* gu: كلام اللوحة عن صاحب الحساب، بيتبع جنسه هو مش جنس اللي فاتح اللوحة */
+function gu(s){
+  try{ return gx(s, !!(typeof ADM !== 'undefined' && ADM && ADM.gender === 'male')); }catch(e){ return s; }
 }
 
 /* ============ الحساب الغذائي ============ */
@@ -2679,6 +2690,7 @@ function onAction(a, el){
     case 'adm-rep-open': openAdminThread(el.dataset.tid, el.dataset.uid); break;
     case 'adm-rep-done': admReportDone(el.dataset.id); break;
     case 'adm-rep-close': ADM.thread = null; render(); break;
+    case 'adm-rep-photo': admDelPhoto(el.dataset.id, el.dataset.path); break;
     case 'adm-logs-back': ADM.page = null; render(); break;
     case 'adm-filter': ADM.filter = el.dataset.v; render(); break;
     case 'adm-new': ADM.newAcc = true; ADM.err = ''; render(); break;
@@ -4043,7 +4055,7 @@ function askPerm(kind){
   }).catch(function(){
     S.acct.perm[kind] = 'denied';
     save(); render();
-    toast('مفيش مشكلة، تقدر تفعّلها بعدين من حسابي');
+    toast(gu('مفيش مشكلة، تقدر تفعّلها بعدين من حسابي'));
   });
 }
 function viewAuth(){
@@ -4062,7 +4074,7 @@ function viewAuth(){
     return h;
   }
   if(up){
-    h += '<div class="card tight"><span class="muted" style="font-size:12px">وافقتِ على إشعار الخصوصية والأذونات</span></div>';
+    h += gu('<div class="card tight"><span class="muted" style="font-size:12px">وافقتِ على إشعار الخصوصية والأذونات</span></div>');
   }
   h += '<div class="card">' +
     (up ? '<label class="muted" style="font-size:12.5px">الاسم</label><input id="a-name" autocomplete="name" style="margin:4px 0 10px"/>' : '') +
@@ -4098,7 +4110,7 @@ function doForgotPassword(){
     mail = (window.prompt(gm('اكتبي إيميلك')) || '').trim();
   }
   /* نفس الرسالة بالظبط سواء الإيميل متسجل أو لأ */
-  var same = 'لو الإيميل ده متسجل عندنا، هيوصلك لينك تغيّري بيه كلمة السر.';
+  var same = gu('لو الإيميل ده متسجل عندنا، هيوصلك لينك تغيّري بيه كلمة السر.');
   if(!mail || mail.indexOf('@') < 0){ toast(gm('اكتبي إيميل صح')); return; }
   sb().then(function(c){
     return c.auth.resetPasswordForEmail(mail, {redirectTo: resetRedirect()});
@@ -4322,7 +4334,7 @@ function admToggle(){
   var id = ADM.sel, cur = ADM.detail && ADM.detail.prof && ADM.detail.prof.disabled;
   if(!id) return;
   var next = !cur;
-  if(!confirm(next ? 'هنوقف الحساب ده عن الكتابة. تقدر ترجّعه في أي وقت. نكمل؟' : 'هنرجّع الحساب ده يشتغل عادي. نكمل؟')) return;
+  if(!confirm(next ? gu('هنوقف الحساب ده عن الكتابة. تقدر ترجّعه في أي وقت. نكمل؟') : 'هنرجّع الحساب ده يشتغل عادي. نكمل؟')) return;
   sb().then(function(c){ return c.rpc('admin_set_disabled', {target: id, val: next}); })
     .then(function(res){
       if(res.error) throw res.error;
@@ -4400,7 +4412,7 @@ function viewAdminCfg(){
     '<div class="sub">قفل أي ميزة لكل الحسابات، أو غيّر نص — من غير نسخة جديدة</div></div>' +
     '<main class="wrap" style="padding-top:6px;padding-bottom:40px">';
   h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">الميزات</h3>' +
-    '<p class="muted" style="font-size:11.5px;margin-bottom:8px">المفتوح = ظاهر ليها. المقفول = بيتشال من الشاشة على طول.</p>' +
+    gu('<p class="muted" style="font-size:11.5px;margin-bottom:8px">المفتوح = ظاهر ليها. المقفول = بيتشال من الشاشة على طول.</p>') +
     FEATURES.map(function(x){
       var on = f[x.k] !== false;
       return '<div class="list-item"><span style="font-size:13.5px">' + x.l + '</span>' +
@@ -4411,7 +4423,7 @@ function viewAdminCfg(){
       return '<div class="field"><label>' + t.l + '</label><input id="txt-' + t.k + '" value="' + esc(tx[t.k] || '') + '" placeholder="' + esc(t.d) + '"/></div>';
     }).join('') + '</div>';
   h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">الإشعار</h3>' +
-    '<p class="muted" style="font-size:11.5px;margin-bottom:8px">النص اللي بتوافق عليه من أول ما تفتح. لو رفعتِ النسخة، كل الحسابات هتشوفه تاني وتوافق من جديد. سيبيه فاضي عشان يفضل النص اللي جوه الصفحة.</p>' +
+    gu('<p class="muted" style="font-size:11.5px;margin-bottom:8px">النص اللي بتوافق عليه من أول ما تفتح. لو رفعتِ النسخة، كل الحسابات هتشوفه تاني وتوافق من جديد. سيبيه فاضي عشان يفضل النص اللي جوه الصفحة.</p>') +
     '<div class="field"><label>نسخة الإشعار (الافتراضي ' + NOTICE_V + ')</label><input id="txt-notice_v" type="number" dir="ltr" value="' + esc(tx.notice_v || '') + '" placeholder="' + NOTICE_V + '"/></div>' +
     '<div class="field"><label>نص الإشعار</label><textarea id="txt-notice_text" rows="8" dir="ltr" style="text-align:left;font-size:12px">' + esc(tx.notice_text || '') + '</textarea></div>' +
     '<p class="muted" style="font-size:11px">الطولي الحالي: ' + esc(String(noticeText()).length) + ' حرف. أقل من ٢٠٠ حرف مش هيتحفظ.</p></div>';
@@ -4461,6 +4473,22 @@ function admReportDone(id){
     ADM.busy = false; loadAdminReports();
   }).catch(function(){ ADM.busy = false; toast('مش قادر أحدّث البلاغ'); render(); });
 }
+/* حذف صورة من محادثة مبلَّغ عنها: بيمسح الملف من التخزين ويفضي الرسالة، والاتنين متسجلين */
+function admDelPhoto(id, path){
+  if(!id || !path) return;
+  if(!confirm('تحذف الصورة دي من المحادثة؟ مش هترجع تاني.')) return;
+  ADM.busy = true; render();
+  sb().then(function(c){
+    return c.storage.from('chat_photos').remove([path]);
+  }).then(function(r){
+    if(r && r.error) throw r.error;
+    return sb().then(function(c){ return c.rpc('admin_hide_chat_photo', {p_msg: id}); });
+  }).then(function(r){
+    if(r && r.error) throw r.error;
+    ADM.busy = false;
+    if(ADM.thread && ADM.thread.id) openAdminThread(ADM.thread.id, null); else render();
+  }).catch(function(){ ADM.busy = false; toast('مش قادر أحذف الصورة'); render(); });
+}
 function viewAdminReports(){
   var h = '<div class="sheet"><div class="hd"><div class="row between"><h1>البلاغات</h1>' +
     '<button class="btn sm ghost" data-a="adm-rep-back">رجوع</button></div>' +
@@ -4499,7 +4527,8 @@ function viewAdminReports(){
         h += '<div class="list-item" style="display:block">' +
           '<div class="muted" style="font-size:11px">' + esc(admName(m.sender_id)) + ' · ' + esc(localDT(m.created_at)) + '</div>' +
           '<div style="font-size:13px;line-height:1.9;white-space:pre-wrap">' + esc(String(m.body || '')) + '</div>' +
-          (m.photo ? '<div class="muted" style="font-size:11.5px">[صورة]</div>' : '') +
+          (m.photo ? '<div class="row between" style="margin-top:4px"><span class="muted" style="font-size:11.5px">[صورة]</span>' +
+            '<button class="btn sm ghost" style="padding:2px 8px;font-size:11px" data-a="adm-rep-photo" data-id="' + esc(m.id) + '" data-path="' + esc(m.photo) + '">احذف الصورة</button></div>' : '') +
         '</div>';
       });
     }
@@ -4649,7 +4678,7 @@ function viewAdmin(){
   var c0 = admCounts();
   var h = '<div class="sheet"><div class="hd"><div class="row between"><h1>لوحة المتابعة</h1>' +
     '<button class="btn sm ghost" data-a="admin-back">رجوع</button></div>' +
-    '<div class="sub">كل فتح لحساب بيتسجل في السجل تحت</div></div>' +
+    gu('<div class="sub">كل فتح لحساب بيتسجل في السجل تحت</div></div>') +
     '<main class="wrap" style="padding-top:6px;padding-bottom:30px">';
 
   h += '<div class="card tight"><div class="stat">' +
@@ -4682,10 +4711,10 @@ function viewAdmin(){
     '<button class="btn sm ghost" data-a="adm-new">حساب جديد</button></div></div>';
 
   if(ADM.made){
-    h += '<div class="card" style="border-color:#BFD8C2;background:#F6FBF6"><h3 style="font-size:15px">الحساب اتعمل</h3>' +
+    h += gu('<div class="card" style="border-color:#BFD8C2;background:#F6FBF6"><h3 style="font-size:15px">الحساب اتعمل</h3>') +
       '<div class="list-item"><span>الإيميل</span><span class="muted" dir="ltr" style="font-size:12px">' + esc(ADM.made.email) + '</span></div>' +
       '<div class="list-item"><span>كلمة السر المؤقتة</span><span class="muted" dir="ltr" style="font-size:12px">' + esc(ADM.made.password) + '</span></div>' +
-      '<p class="muted" style="font-size:11.5px;margin-top:6px">هتظهر مرة واحدة بس. ابعتها لها، وتقدر تغيّرها من «نسيت كلمة السر».</p>' +
+      gu('<p class="muted" style="font-size:11.5px;margin-top:6px">هتظهر مرة واحدة بس. ابعتها لها، وتقدر تغيّرها من «نسيت كلمة السر».</p>') +
       '<button class="btn sm ghost" style="margin-top:6px" data-a="adm-made-ok">تمام</button></div>';
   }
   if(ADM.newAcc){
@@ -4698,6 +4727,7 @@ function viewAdmin(){
 
   if(ADM.sel){
     var d = ADM.detail, u = (ADM.rows || []).filter(function(r){ return r.id === ADM.sel; })[0] || {};
+    ADM.gender = (u.gender === 'male') ? 'male' : 'female';
     h += '<div class="card"><div class="row between"><h3 style="font-size:16px">' + esc(u.name || u.email || '—') + '</h3>' +
       '<button class="btn sm ghost" data-a="adm-close">إغلاق</button></div>';
     if(!d){ h += '<p class="muted" style="font-size:13px;margin-top:8px">بنجهز…</p>'; }
@@ -4709,13 +4739,13 @@ function viewAdmin(){
 
       h += '<div class="list-item"><span>الإيميل</span><span class="muted" dir="ltr" style="font-size:13px">' + esc(prof.email || '') + '</span></div>' +
         '<div class="list-item"><span>الحالة</span><span class="badge' + (prof.disabled ? ' off' : '') + '">' + (prof.disabled ? 'موقوف' : 'شغال') + '</span></div>' +
-        '<div class="list-item"><span>اتعمل</span><span class="muted">' + esc((prof.created_at || '').slice(0,10)) + '</span></div>' +
+        gu('<div class="list-item"><span>اتعمل</span><span class="muted">') + esc((prof.created_at || '').slice(0,10)) + '</span></div>' +
         (function(){
           var lo = ADM.lastOpen;
           var when = lo ? localDT(lo) : '';
           var recent = lo ? (Date.now() - new Date(lo).getTime()) < 15 * 60 * 1000 : false;
           return '<div class="card" style="margin-top:10px;border-color:#E9DCD5;background:#fff">' +
-            '<div class="row between"><b style="font-size:14px">' + (recent ? 'فتحت التطبيق دلوقتي' : 'آخر فتح') + '</b>' +
+            '<div class="row between"><b style="font-size:14px">' + (recent ? gu('فتحت التطبيق دلوقتي') : 'آخر فتح') + '</b>' +
             '<span class="muted" dir="ltr" style="font-size:11.5px">' + (lo === null ? '…' : (when || '—')) + '</span></div>' +
           '</div>';
         })() +
@@ -4723,7 +4753,7 @@ function viewAdmin(){
           '<div class="row between"><b style="font-size:14px">صور التقدم</b>' +
           (prof.allow_admin_view === false ? '<span class="badge off">مقفول</span>' : '') + '</div>' +
           (prof.allow_admin_view === false
-            ? '<p class="muted" style="font-size:12px;margin-top:6px">الوصول لحسابها مقفول، فالصور مش ظاهرة.</p>'
+            ? gu('<p class="muted" style="font-size:12px;margin-top:6px">الوصول لحسابها مقفول، فالصور مش ظاهرة.</p>')
             : (ADM.photosErr
                 ? '<p class="muted" style="font-size:12px;margin-top:6px;color:#B04A4A">مش قادر أجيب الصور: ' + esc(ADM.photosErr) + '</p>' +
                   '<button class="btn sm ghost" style="margin-top:6px" data-a="adm-photos">جرّب تاني</button>'
@@ -4745,7 +4775,7 @@ function viewAdmin(){
         (t ? '<div class="list-item"><span>خطتها الحالية</span><span class="muted">' + fmt(t.kcal) + ' سعرة · ' + t.protein + ' جم بروتين · ' + fmt(t.water) + ' مل</span></div>' : '');
 
       h += '<div class="card" style="margin-top:10px"><b style="font-size:14px">تعديل يومها</b>' +
-        '<p class="muted" style="font-size:11.5px;margin:4px 0 8px">نفس اللي تقدر تعمله من حسابها: وزن، قياسات، مية.</p>' +
+        gu('<p class="muted" style="font-size:11.5px;margin:4px 0 8px">نفس اللي تقدر تعمله من حسابها: وزن، قياسات، مية.</p>') +
         '<div class="field"><label>التاريخ</label><input id="adm-day" type="date" value="' + todayStr() + '"/></div>' +
         '<div class="two"><div class="field"><label>الوزن (كجم)</label><input id="adm-w" type="number" step="0.1"/></div>' +
         '<div class="field"><label>مية (مل)</label><input id="adm-water" type="number" step="50"/></div></div>' +
@@ -4811,7 +4841,7 @@ function viewAdmin(){
         h += admSec('الأكل', mealDays.length, mealRows, '');
       } else {
         h += '<div class="card" style="margin-top:10px"><div class="row between"><b style="font-size:14px">الأكل</b><span class="muted" style="font-size:11.5px">فاضي</span></div>' +
-          '<p class="muted" style="font-size:12px;margin-top:6px;line-height:1.9">مفيش أي وجبة متخزنة على السيرفر. خطة الأكل بتتحسب على جهازها ومش بتترفع، واللي بيترفع هو عدد كبايات المياه بس — فمفيش صفوف أكل أو سعرات أعرضها من الداتابيز.</p></div>';
+          gu('<p class="muted" style="font-size:12px;margin-top:6px;line-height:1.9">مفيش أي وجبة متخزنة على السيرفر. خطة الأكل بتتحسب على جهازها ومش بتترفع، واللي بيترفع هو عدد كبايات المياه بس — فمفيش صفوف أكل أو سعرات أعرضها من الداتابيز.</p></div>');
       }
 
       /* ---- التمارين: كل يوم ---- */
@@ -4852,14 +4882,14 @@ function viewAdmin(){
       }).join('');
       h += admSec('رسايل للحساب', (d.msgs || []).length, msgRows, 'مفيش رسايل مبعوتة للحساب ده.');
       h += '<div class="card" style="margin-top:10px"><b style="font-size:14px">ابعت رسالة</b>' +
-        '<div class="field" style="margin-top:6px"><label>تظهر لها جوه التطبيق</label>' +
+        gu('<div class="field" style="margin-top:6px"><label>تظهر لها جوه التطبيق</label>') +
         gm('<textarea id="adm-msg" rows="2" placeholder="اكتبي رسالة قصيرة…"></textarea></div>') +
         '<button class="btn sm" data-a="adm-msg-send">' + (ADM.busy ? 'ببعت…' : 'ابعت الرسالة') + '</button></div>';
 
       var pv = d.priv, pdays = d.pdays || [];
       var cleanN = pdays.filter(function(x){ return x.clean; }).length;
       h += '<div class="card" style="margin-top:10px"><div class="row between"><b style="font-size:14px">الجزء الخاص</b>' +
-        (pv ? '<span class="badge">مفتوح</span>' : '<span class="badge off">ما فتحتوش</span>') + '</div>';
+        (pv ? '<span class="badge">مفتوح</span>' : gu('<span class="badge off">ما فتحتوش</span>')) + '</div>';
       if(pv){
         h += '<div class="list-item"><span>من إمتى</span><span class="muted">' + esc(pv.since_when || '—') + '</span></div>' +
           '<div class="list-item"><span>كام مرة/أسبوع</span><span class="muted">' + (pv.times_per_week === null || pv.times_per_week === undefined ? '—' : pv.times_per_week) + '</span></div>' +
@@ -4889,10 +4919,10 @@ function viewAdmin(){
                 '</div>';
             }).join('');
         } else {
-          h += '<p class="muted" style="font-size:12px;margin-top:6px">فتحت المساحة بس لسه ما سجلتش أي يوم.</p>';
+          h += gu('<p class="muted" style="font-size:12px;margin-top:6px">فتحت المساحة بس لسه ما سجلتش أي يوم.</p>');
         }
       } else {
-        h += '<p class="muted" style="font-size:12.5px;margin-top:6px;line-height:1.9">الحساب ده ما فتحش المساحة الخاصة، فمفيش محتوى فيها خالص. أول ما تفتحها، إجاباتها وخطتها والأيام اللي بتسجلها هتظهر هنا.</p>';
+        h += gu('<p class="muted" style="font-size:12.5px;margin-top:6px;line-height:1.9">الحساب ده ما فتحش المساحة الخاصة، فمفيش محتوى فيها خالص. أول ما تفتحها، إجاباتها وخطتها والأيام اللي بتسجلها هتظهر هنا.</p>');
       }
       h += '</div>';
 
@@ -4916,13 +4946,13 @@ function viewAdmin(){
         (r.latest_weight_kg ? r.latest_weight_kg + ' كجم' : 'مفيش وزن') +
         (r.last_weigh_in ? ' · آخر تسجيل ' + r.last_weigh_in : '') +
         ' · التزام الأسبوع: ' + (r.days_7 || 0) + ' من 7' +
-        ' · ' + (r.days_logged || 0) + ' يوم متسجل · ' + (r.workouts_done || 0) + ' تمرين</span></button>';
+        ' · ' + (r.days_logged || 0) + gu(' يوم متسجل · ') + (r.workouts_done || 0) + ' تمرين</span></button>';
     });
     h += '</div>';
   }
 
   h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">سجل الوصول</h3>' +
-    '<p class="muted" style="font-size:11.5px;margin-bottom:6px">كل مرة تفتح فيها حساب أو تعدّل فيه بتتسجل هنا، وده اللي بيشوفه المستخدم لو سأل.</p>';
+    gu('<p class="muted" style="font-size:11.5px;margin-bottom:6px">كل مرة تفتح فيها حساب أو تعدّل فيه بتتسجل هنا، وده اللي بيشوفه المستخدم لو سأل.</p>');
   if(!ADM.log){ h += '<p class="muted" style="font-size:12.5px">بنجيب…</p>'; }
   else if(!ADM.log.length){ h += '<p class="muted" style="font-size:12.5px">مفيش عمليات لسه.</p>'; }
   else {
