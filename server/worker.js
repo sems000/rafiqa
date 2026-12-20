@@ -280,8 +280,8 @@ async function onUpdate(req, env) {
     if (from !== String(env.ADMIN_ID)) {
       // Support: a message from anyone else goes to him with who sent it, and
       // his reply to that message goes back to the sender. Nothing else runs.
-      await relayToAdmin(env, msg);
-      return new Response('ok');
+      const forwarded = await relayToAdmin(env, msg);
+      return json({ ok: true, relayed: 'forward', stored: forwarded });
     }
     // He replies to a forwarded support message: it goes back to that sender.
     const replyTo = msg.reply_to_message;
@@ -290,8 +290,8 @@ async function onUpdate(req, env) {
       if (target) {
         const text = msg.text || msg.caption || '';
         if (text) {
-          await tg(env, 'sendMessage', { chat_id: target, text });
-          return new Response('ok');
+          const sent = await tg(env, 'sendMessage', { chat_id: target, text });
+          return json({ ok: true, relayed: 'reply', to: target, delivered: !!(sent && sent.ok) });
         }
       }
     }
@@ -490,5 +490,13 @@ async function relayToAdmin(env, msg) {
   });
   if (env.INDEX && sent && sent.result && sent.result.message_id) {
     await env.INDEX.put(`relay:${sent.result.message_id}`, String(from.id), { expirationTtl: 60 * 60 * 24 * 7 });
+    return sent.result.message_id;
   }
+  return null;
 }
+
+/**
+ * Remove one backed-up file. Telegram lets a bot delete a message only while it
+ * is under 48 hours old, so older files cannot be removed here at all: the
+ * channel owner has to delete those from the Telegram app.
+ */
