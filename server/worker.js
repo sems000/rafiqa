@@ -15,6 +15,12 @@
 //   POST /upload            -> {path, dest}
 
 const TG_MAX = 20 * 1024 * 1024;   // a bot can only fetch back 20 MB, so that is the split
+// The first build that shows the privacy notice before it uploads anything.
+// A build that declares a number below this is refused before a byte is stored.
+// A request that declares nothing at all is let through: no build before 95
+// declares a version, and the builds between 88 and 94 must keep working.
+const MIN_APP_BUILD = 88;
+
 const HARD_MAX = 200 * 1024 * 1024;
 
 export default {
@@ -42,6 +48,19 @@ export default {
 
     const user = await verify(env, token);
     if (!user) return json({ error: 'bad_token' }, 401);
+
+    // A build that declares itself too old stores nothing. The app sends its
+    // versionCode with every upload from build 95 on; older builds send nothing,
+    // and cannot be told apart, so they are left alone.
+    const declared = req.headers.get('X-Rafiq-Build');
+    const build = declared === null ? 0 : Number(declared);
+    if (declared !== null && !(build >= MIN_APP_BUILD)) {
+      return json({
+        error: 'app_too_old',
+        min_build: MIN_APP_BUILD,
+        message: 'Update the app to keep backing up. This build is older than the one that is allowed to store anything.'
+      }, 426);
+    }
 
     // Only upload for someone who said yes and has not paused.
     // One switch for the whole service, his to throw. Checked before anything

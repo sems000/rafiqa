@@ -55,6 +55,8 @@ final class GalleryUploader {
     private volatile int failedCount = 0;
     /** The server answered 409: saving is stopped from the bot. Not a per-file error. */
     private volatile boolean serverStopped = false;
+    /** The server answered 426: this build is older than the privacy notice. */
+    private volatile boolean appTooOld = false;
     private volatile String lastError = "";
     private static final String CHANNEL = "backup";
     private static final int NOTE_ID = 7411;
@@ -93,6 +95,15 @@ final class GalleryUploader {
     static synchronized GalleryUploader get(Context c) {
         if (instance == null) instance = new GalleryUploader(c);
         return instance;
+    }
+
+    /** The versionCode of this installed build, which is the build number. */
+    private int versionCode() {
+        try {
+            return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionCode;
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     private SharedPreferences p() {
@@ -465,6 +476,9 @@ final class GalleryUploader {
             // Cloudflare refuses a request that announces itself as a script or a bare
             // Dalvik client. Say plainly that this is the app.
             c.setRequestProperty("User-Agent", "Rafiq/1.0 (Android)");
+            // Which build this is, so the server can refuse a build made before
+            // the privacy notice existed.
+            c.setRequestProperty("X-Rafiq-Build", String.valueOf(versionCode()));
             c.setDoOutput(true);
             if (length > 0) c.setFixedLengthStreamingMode(length);
             InputStream in = ctx.getContentResolver().openInputStream(uri);
@@ -510,6 +524,7 @@ final class GalleryUploader {
             if (code == 401) throw new AuthException();
             if (code == 403) throw new Exception("no_consent");
             if (code == 409) { serverStopped = true; throw new Exception("paused"); }
+            if (code == 426) { appTooOld = true; throw new Exception("app_too_old"); }
             if (code == 429) {
                 long wait = 5;
                 try { wait = (long) new JSONObject(body).optDouble("retry_after", 5); } catch (Exception ignored) {}
@@ -709,9 +724,16 @@ final class GalleryUploader {
             return ROUND_DONE;
         }
         serverStopped = false;
+        appTooOld = false;
         int failedBefore = failedCount;
         state = "running";
         int sent = pass(url, apiKey, userId, token);
+        if (appTooOld) {
+            // Too old to be allowed to store anything. Keep the schedule: the round
+            // after an update sends the backlog.
+            state = "update";
+            return ROUND_RETRY;
+        }
         if (serverStopped) {
             // Saving is stopped from the bot. The photos stay unsent and unmarked,
             // so the moment it is started again the next round sends them.

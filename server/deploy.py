@@ -88,11 +88,16 @@ def main():
         print("R2 skipped: no bucket given, so only Telegram is used")
 
     # 2. the script, with its bindings and its public vars
+    bindings.append({"type": "durable_object_namespace", "name": "SWITCH", "class_name": "Switch"})
     metadata = {
         "main_module": "worker.js",
+
         "compatibility_date": "2026-12-01",
         "bindings": bindings,
     }
+    if os.environ.get("MIGRATE") == "1":
+        metadata["migrations"] = {"new_tag": os.environ.get("MIGRATE_TAG", "v1"),
+                                  "new_sqlite_classes": ["Switch"]}
     with open(os.path.join(HERE, "worker.js"), "rb") as f:
         worker = f.read()
 
