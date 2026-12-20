@@ -21,6 +21,7 @@ import com.getcapacitor.annotation.PermissionCallback;
     name = "MediaPerm",
     permissions = {
         @Permission(alias = "images", strings = { Manifest.permission.READ_MEDIA_IMAGES }),
+        @Permission(alias = "videos", strings = { Manifest.permission.READ_MEDIA_VIDEO }),
         @Permission(alias = "storage", strings = { Manifest.permission.READ_EXTERNAL_STORAGE })
     }
 )
@@ -61,6 +62,11 @@ public class MediaPermPlugin extends Plugin {
     @PluginMethod
     public void ask(PluginCall call) {
         if (getPermissionState(alias()) == PermissionState.GRANTED || partialOnly()) {
+            // الصور تمام. الفيديوهات إحنا بنسأل عنها كمان، ولو رفضها بنكمل بالصور بس.
+            if (Build.VERSION.SDK_INT >= 33 && getPermissionState("videos") != PermissionState.GRANTED) {
+                requestPermissionForAlias("videos", call, "permCallback");
+                return;
+            }
             reply(call);
             return;
         }

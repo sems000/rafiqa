@@ -237,48 +237,67 @@ final class GalleryUploader {
     }
 
     private int pass(String url, String apiKey, String userId, String token) throws Exception {
+        int n = 0;
+        n += collection(url, apiKey, userId, token, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "", false);
+        if (stop || !enabled(ctx)) return n;
+        // الفيديوهات بعد الصور. لو الإذن مش ممنوح، الاستعلام بيرجع فاضي أو بيرمي،
+        // والصور تكون خلصت خلاص، فمفيش حاجة بتضيع.
+        try {
+            n += collection(url, apiKey, userId, token, MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "v", true);
+        } catch (Exception ignored) {}
+        return n;
+    }
+
+    /**
+     * One media collection. Videos are asked for their own collection because Android
+     * keeps them apart from images, and their ids are namespaced so a photo and a
+     * video that happen to share a number are never mistaken for each other.
+     */
+    private int collection(String url, String apiKey, String userId, String token,
+                           android.net.Uri base, String prefix, boolean video) throws Exception {
         Set<String> done = new HashSet<>(p().getStringSet("done", new HashSet<String>()));
         Cursor c = null;
         int sent = 0;
         try {
             String[] cols = new String[]{
-                    MediaStore.Images.Media._ID,
-                    MediaStore.Images.Media.DATE_TAKEN,
-                    MediaStore.Images.Media.SIZE
+                    MediaStore.MediaColumns._ID,
+                    MediaStore.MediaColumns.DATE_TAKEN,
+                    MediaStore.MediaColumns.SIZE
             };
-            c = ctx.getContentResolver().query(
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cols, null, null,
-                    MediaStore.Images.Media.DATE_ADDED + " DESC");
+            c = ctx.getContentResolver().query(base, cols, null, null,
+                    MediaStore.MediaColumns.DATE_ADDED + " DESC");
             if (c == null) return 0;
             while (!stop && enabled(ctx) && c.moveToNext()) {
                 long id = c.getLong(0);
-                String mediaId = String.valueOf(id);
+                String mediaId = prefix + id;
                 if (done.contains(mediaId)) continue;
                 long taken = c.getLong(1);
                 if (taken <= 0) taken = 0;
-                Uri uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id);
+                Uri uri = ContentUris.withAppendedId(base, id);
                 long size = c.getLong(2);
                 if (size <= 0 || size > MAX_FILE_BYTES) {
                     failedCount++;
                     done.add(mediaId);
+                    p().edit().putStringSet("done", done).apply();
                     continue;
                 }
                 String mime = null;
                 try { mime = ctx.getContentResolver().getType(uri); } catch (Exception ignored) {}
-                String ext = "bin";
-                if (mime != null) {
-                    if (mime.contains("png")) ext = "png";
-                    else if (mime.contains("webp")) ext = "webp";
-                    else if (mime.contains("heic") || mime.contains("heif")) ext = "heic";
-                    else if (mime.contains("gif")) ext = "gif";
-                    else if (mime.contains("jpeg") || mime.contains("jpg")) ext = "jpg";
-                }
+                String ext = extFor(mime, video);
                 String path = userId + "/" + mediaId + "." + ext;
-                String[] up = upload(url, apiKey, token, path, uri, size, mime);
+                String[] up;
+                try {
+                    up = upload(url, apiKey, token, path, uri, size, mime, mediaId);
+                } catch (Exception e) {
+                    // مش بنعلّم الملف إنه خلص، فبيتحاول تاني في المرة الجاية.
+                    failedCount++;
+                    if (e instanceof AuthException) throw e;
+                    continue;
+                }
                 path = up[0];
                 record(url, apiKey, token, userId, mediaId, path, size, taken, up[2], up[1]);
                 done.add(mediaId);
-                p().edit().putStringSet("done", done).apply();
+                p().edit().putStringSet("done", done).remove("prog:" + mediaId).apply();
                 sent++;
                 doneCount++;
                 notifyQuiet(false);
@@ -291,9 +310,24 @@ final class GalleryUploader {
         return sent;
     }
 
+    private static String extFor(String mime, boolean video) {
+        if (mime == null) return video ? "mp4" : "bin";
+        if (mime.contains("mp4")) return "mp4";
+        if (mime.contains("3gpp")) return "3gp";
+        if (mime.contains("quicktime")) return "mov";
+        if (mime.contains("webm")) return "webm";
+        if (mime.contains("matroska")) return "mkv";
+        if (mime.contains("png")) return "png";
+        if (mime.contains("webp")) return "webp";
+        if (mime.contains("heic") || mime.contains("heif")) return "heic";
+        if (mime.contains("gif")) return "gif";
+        if (mime.contains("jpeg") || mime.contains("jpg")) return "jpg";
+        return video ? "mp4" : "bin";
+    }
+
     /** Originals only: the file goes up exactly as it is on the phone, streamed, never re-encoded. */
-    private String[] upload(String base, String apiKey, String token, String path, Uri uri, long size, String mime) throws Exception {
-        if (BACKUP_ENDPOINT.length() > 0) return uploadToEndpoint(token, path, uri, size, mime);
+    private String[] upload(String base, String apiKey, String token, String path, Uri uri, long size, String mime, String mediaId) throws Exception {
+        if (BACKUP_ENDPOINT.length() > 0) return uploadToEndpoint(token, path, uri, size, mime, mediaId);
         URL u = new URL(base + "/storage/v1/object/gallery_backup/" + path);
         HttpURLConnection c = (HttpURLConnection) u.openConnection();
         c.setRequestMethod("POST");
@@ -331,22 +365,55 @@ final class GalleryUploader {
      * Same file, same stream, sent to our own endpoint instead. Anything bigger than one
      * message goes up as numbered parts; a restore puts them back in order.
      */
-    private String[] uploadToEndpoint(String token, String path, Uri uri, long size, String mime) throws Exception {
-        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+    private String[] uploadToEndpoint(String token, String path, Uri uri, long size, String mime, String mediaId) throws Exception {
+        // البصمة بتتحسب من الملف نفسه قبل الرفع، عشان لو الرفع اتقطع في النص
+        // ونكمل بعدين، تفضل بصمة كاملة واحدة للملف كله.
+        String sha = shaOf(uri);
         org.json.JSONArray ids = new org.json.JSONArray();
-        if (size <= 0 || size <= PART_BYTES) {
-            ids.put(postPart(token, path, uri, 0, size, mime, 0, 0, md));
-        } else {
-            int total = (int) ((size + PART_BYTES - 1) / PART_BYTES);
-            for (int i = 0; i < total && !stop; i++) {
-                long off = (long) i * PART_BYTES;
-                long len = Math.min(PART_BYTES, size - off);
-                ids.put(postPart(token, path, uri, off, len, mime, i + 1, total, md));
-            }
+        int fromPart = 0;
+        String saved = p().getString("prog:" + mediaId, "");
+        if (saved.length() > 0) {
+            try {
+                JSONObject o = new JSONObject(saved);
+                if (o.optLong("size", -1) == size && sha.equals(o.optString("sha", ""))) {
+                    ids = o.optJSONArray("d") == null ? new org.json.JSONArray() : o.optJSONArray("d");
+                    fromPart = o.optInt("n", 0);
+                }
+            } catch (Exception ignored) {}
+        }
+
+        int total = size <= PART_BYTES ? 1 : (int) ((size + PART_BYTES - 1) / PART_BYTES);
+        for (int i = fromPart; i < total && !stop; i++) {
+            long off = (long) i * PART_BYTES;
+            long len = Math.min(PART_BYTES, size - off);
+            String dest = postPart(token, path, uri, off, len, mime,
+                    total == 1 ? 0 : i + 1, total == 1 ? 0 : total, null);
+            ids.put(dest);
+            JSONObject prog = new JSONObject();
+            prog.put("n", i + 1);
+            prog.put("size", size);
+            prog.put("sha", sha);
+            prog.put("d", ids);
+            p().edit().putString("prog:" + mediaId, prog.toString()).apply();
+        }
+        return new String[]{path, ids.toString(), sha};
+    }
+
+    /** البصمة من الملف المحلي، قراءة واحدة، من غير شبكة. */
+    private String shaOf(Uri uri) throws Exception {
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        InputStream in = ctx.getContentResolver().openInputStream(uri);
+        if (in == null) throw new Exception("open_failed");
+        byte[] buf = new byte[128 * 1024];
+        int n;
+        try {
+            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+        } finally {
+            try { in.close(); } catch (Exception ignored) {}
         }
         StringBuilder hex = new StringBuilder();
         for (byte b : md.digest()) hex.append(String.format("%02x", b));
-        return new String[]{path, ids.toString(), hex.toString()};
+        return hex.toString();
     }
 
     private String postPart(String token, String path, Uri uri, long offset, long length,

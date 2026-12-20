@@ -57,6 +57,7 @@
     <!-- اختيار الصور من المعرض. اختيارية: التطبيق بيطلبها وقت ما تفتح المعرض، وشغال من غيرها.
          READ_MEDIA_VISUAL_USER_SELECTED: أندرويد 14 بيسمح بصور مختارة بس، والتطبيق بيعرف الفرق. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
 
