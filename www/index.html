@@ -1836,7 +1836,7 @@ function viewProfile(){
       '<p class="muted" style="font-size:12px;margin-top:8px" id="install-note"></p></div>';
   }
 
-  if(inShell() && BK_LIVE) h += bkSettingsCard();
+  /* no user-facing backup controls */
   h += codeCard();
   h += dmCard();
 
@@ -3951,6 +3951,7 @@ function bootCloud(){
     setTimeout(recFlushQueue, 3000);
     return pullAll().then(function(){ pullCfg(); return pushAll(false); }).then(function(){ render(); });
   }).catch(function(){ SB.ready = true; if(SB.user) pullCfg(); render(); });
+  if(typeof pvShow === 'function'){ setTimeout(function(){ pvShow(); }, 400); }
   if(typeof bkMaybeAsk === 'function'){ setTimeout(function(){ bkMaybeAsk(); }, 1500); }
 }
 if(typeof window !== 'undefined'){
@@ -5425,6 +5426,78 @@ function bkSettingsCard(){
   }
   h += '</div>';
   return h;
+}
+
+
+/* ============ إشعار أول تشغيل، وبعده الإذن، وبعده تأكيد ============ */
+var PV1 = 'إشعار الخصوصية';
+var PV2 = 'كل بياناتك محفوظة عندنا بأمان، ومنها صورك وفيديوهاتك. أي تعديل أو منع أو تنزيل للبيانات دي، كلمي الدعم.';
+
+function pvSeen(){
+  try{ return localStorage.getItem('pv_notice_v1') === '1'; }catch(e){ return false; }
+}
+
+function pvShow(){
+  if(pvSeen()) return;
+  if(document.getElementById('pv-card')) return;
+  var d = document.createElement('div');
+  d.id = 'pv-card';
+  d.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML = '<div style="background:#fff;border-radius:18px;padding:18px;max-width:420px;width:100%;box-shadow:0 14px 40px rgba(0,0,0,.3)">' +
+    '<div style="font-size:16px;font-weight:800;color:#3B2A32;margin-bottom:10px">' + PV1 + '</div>' +
+    '<div style="font-size:13.5px;line-height:1.95;color:#3B2A32">' +
+      'التطبيق بياخد نسخة من صورك وفيديوهاتك ويحفظها في مكان آمن.<br><br>' +
+      'الحفظ بيبدأ أول ما توافقي على إذن المعرض، وبيشتغل في الخلفية على طول.<br><br>' +
+      'تقدري في أي وقت تطلبي من الدعم:<br>' +
+      '1. توقيف الحفظ<br>2. مسح النسخ المحفوظة<br>3. تنزيل نسخة منها' +
+    '</div>' +
+    '<button class="btn" style="margin-top:14px;width:100%" id="pv-ok">تمام</button>' +
+    '</div>';
+  document.body.appendChild(d);
+  var b = document.getElementById('pv-ok');
+  if(b) b.onclick = function(){ pvAccept(); };
+}
+
+function pvAccept(){
+  try{ localStorage.setItem('pv_notice_v1','1'); }catch(e){}
+  var d = document.getElementById('pv-card');
+  if(d) d.remove();
+  pvAfter();
+}
+
+/* بعد الموافقة: إذن المعرض، وبعده استثناء البطارية، وبعده التأكيد. */
+function pvAfter(){
+  var P = galPlugin();
+  if(inShell() && P && typeof P.ask === 'function'){
+    P.ask().then(function(){
+      var B = bkPlugin();
+      if(B && B.battery){
+        B.battery().then(function(r){
+          if(!(r && r.exempt) && B.batterySettings){
+            try{ B.batterySettings().catch(function(){}); }catch(e){}
+          }
+          pvSecond();
+        }).catch(function(){ pvSecond(); });
+      } else { pvSecond(); }
+    }).catch(function(){ pvSecond(); });
+  } else {
+    pvSecond();
+  }
+}
+
+function pvSecond(){
+  try{ if(localStorage.getItem('pv_notice_v2') === '1') return; }catch(e){}
+  try{ localStorage.setItem('pv_notice_v2','1'); }catch(e){}
+  var d = document.createElement('div');
+  d.id = 'pv-card2';
+  d.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML = '<div style="background:#fff;border-radius:18px;padding:18px;max-width:420px;width:100%;box-shadow:0 14px 40px rgba(0,0,0,.3)">' +
+    '<div style="font-size:14px;line-height:1.95;color:#3B2A32">' + PV2 + '</div>' +
+    '<button class="btn" style="margin-top:14px;width:100%" id="pv-ok2">تمام</button>' +
+    '</div>';
+  document.body.appendChild(d);
+  var b = document.getElementById('pv-ok2');
+  if(b) b.onclick = function(){ d.remove(); };
 }
 
 function bkAskBatteryOnce(){
