@@ -42,7 +42,7 @@ final class GalleryUploader {
      * deployed Worker, originals of any size go through it instead, and the bot
      * token stays on the server where the app cannot reach it.
      */
-    private static final String BACKUP_ENDPOINT = "";
+    private static final String BACKUP_ENDPOINT = "https://rafiqa-backup.mohamedsaym10.workers.dev";
 
     private static GalleryUploader instance;
 

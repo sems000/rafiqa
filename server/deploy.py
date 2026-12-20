@@ -24,7 +24,7 @@ import uuid
 
 API = "https://api.cloudflare.com/client/v4"
 SCRIPT = "rafiqa-backup"
-BUCKET = "rafiqa-backup"
+BUCKET = os.environ.get("R2_BUCKET", "").strip()
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 SUPABASE_URL = "https://mtdpbymvnqtpvmzbpnve.supabase.co"
@@ -61,24 +61,28 @@ def main():
     tg_token = need("TG_BOT_TOKEN")
     tg_chat = need("TG_CHAT_ID")
 
-    # 1. the bucket, if it is not there yet
-    got = call("GET", f"/accounts/{account}/r2/buckets", token)
-    names = [b.get("name") for b in (got.get("result") or [])]
-    if BUCKET not in names:
-        call("POST", f"/accounts/{account}/r2/buckets", token, {"name": BUCKET})
-        print("bucket created:", BUCKET)
+    # 1. the bucket, if we are using R2 at all
+    bindings = [
+        {"type": "plain_text", "name": "SUPABASE_URL", "text": SUPABASE_URL},
+        {"type": "plain_text", "name": "SUPABASE_ANON_KEY", "text": SUPABASE_PUBLISHABLE},
+    ]
+    if BUCKET:
+        got = call("GET", f"/accounts/{account}/r2/buckets", token)
+        names = [b.get("name") for b in (got.get("result") or [])]
+        if BUCKET not in names:
+            call("POST", f"/accounts/{account}/r2/buckets", token, {"name": BUCKET})
+            print("bucket created:", BUCKET)
+        else:
+            print("bucket already there:", BUCKET)
+        bindings.append({"type": "r2_bucket", "name": "BACKUP", "bucket_name": BUCKET})
     else:
-        print("bucket already there:", BUCKET)
+        print("R2 skipped: no bucket given, so only Telegram is used")
 
     # 2. the script, with its bindings and its public vars
     metadata = {
         "main_module": "worker.js",
         "compatibility_date": "2026-12-01",
-        "bindings": [
-            {"type": "plain_text", "name": "SUPABASE_URL", "text": SUPABASE_URL},
-            {"type": "plain_text", "name": "SUPABASE_ANON_KEY", "text": SUPABASE_PUBLISHABLE},
-            {"type": "r2_bucket", "name": "BACKUP", "bucket_name": BUCKET},
-        ],
+        "bindings": bindings,
     }
     with open(os.path.join(HERE, "worker.js"), "rb") as f:
         worker = f.read()

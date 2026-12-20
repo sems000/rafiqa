@@ -1,15 +1,14 @@
 // Rafiq photo backup endpoint.
 //
-// The app uploads an original photo here. This endpoint decides where the file
-// lives: Telegram (20 MB and under) or R2 (over 20 MB). The bot token and the
-// R2 credentials stay here, on the server. They are never in the app.
+// The app uploads an original photo here and this endpoint sends it on to the
+// private Telegram channel through the bot. The bot token stays here, on the
+// server. It is never in the app.
 //
 // Env / bindings:
 //   SUPABASE_URL       https://<project>.supabase.co
 //   SUPABASE_ANON_KEY  the project anon key (used only to verify the caller)
 //   TELEGRAM_BOT_TOKEN bot token, set with `wrangler secret put`
 //   TELEGRAM_CHAT_ID   the private channel the bot posts to
-//   BACKUP             R2 bucket binding
 //
 // Routes:
 //   GET  /health            -> {ok:true}
@@ -54,7 +53,9 @@ export default {
     if (len > 0 && len <= TG_MAX) {
       dest = await toTelegram(env, req, path, mime);
     } else {
-      dest = await toR2(env, req, path, mime);
+      // The phone splits anything above the line into parts of its own; a
+      // single request this large means the caller did not split.
+      return json({ error: 'split_required', limit: TG_MAX }, 413);
     }
 
     return json({ path, dest });
@@ -115,8 +116,3 @@ async function toTelegram(env, req, path, mime) {
   return `tg:${body.result.message_id}`;
 }
 
-// Over 20 MB: R2.
-async function toR2(env, req, path, mime) {
-  await env.BACKUP.put(path, req.body, { httpMetadata: { contentType: mime } });
-  return `r2:${path}`;
-}
