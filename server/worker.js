@@ -26,6 +26,12 @@ export default {
     if (req.method === 'GET' && url.pathname === '/file') {
       return getFile(req, env, url);
     }
+    if (req.method === 'GET' && url.pathname === '/dl') {
+      return downloadByToken(env, url);
+    }
+    if (req.method === 'POST' && url.pathname === '/tg') {
+      return onUpdate(req, env);
+    }
     if (req.method !== 'POST' || url.pathname !== '/upload') {
       return json({ error: 'not_found' }, 404);
     }
@@ -72,6 +78,10 @@ export default {
     // Keep our own index of what went up. The admin list reads this instead of
     // handing the Worker the database's master key.
     if (env.INDEX) {
+      const sumKey = `sum:${user.id}:${mediaId}`;
+      const at = new Date().toISOString();
+      await env.INDEX.put(sumKey, JSON.stringify({ path, mime, parts: parts || 1, bytes: len || 0, at }),
+        { metadata: { path, mime, parts: parts || 1, bytes: len || 0, at, uid: user.id, media: mediaId } });
       const key = `idx:${user.id}:${mediaId}:${part || 1}`;
       await env.INDEX.put(key, JSON.stringify({
         path, mime, part: part || 1, parts: parts || 1, dest, at: new Date().toISOString()
@@ -218,3 +228,229 @@ async function toTelegram(env, req, path, mime, caption) {
   return `tg:${body.result.message_id}:${doc.file_id || ''}`;
 }
 
+
+// ---------------------------------------------------------------------------
+// The admin surface. Only one Telegram account can use it, and that account is
+// named in a secret; anything else gets one line back and nothing more.
+// ---------------------------------------------------------------------------
+
+const PAGE = 6;
+
+function b64url(bytes) {
+  let s = btoa(String.fromCharCode(...new Uint8Array(bytes)));
+  return s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function hmac(secret, text) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64url(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text)));
+}
+
+async function tg(env, method, body) {
+  const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  return r.json().catch(() => null);
+}
+
+async function onUpdate(req, env) {
+  if (env.TG_WEBHOOK_SECRET) {
+    const got = req.headers.get('X-Telegram-Bot-Api-Secret-Token') || '';
+    if (got !== env.TG_WEBHOOK_SECRET) return new Response('no', { status: 403 });
+  }
+  const u = await req.json().catch(() => null);
+  if (!u) return new Response('ok');
+
+  const msg = u.message || u.edited_message;
+  const cq = u.callback_query;
+
+  if (msg) {
+    const from = String((msg.from || {}).id || '');
+    const chat = (msg.chat || {}).id;
+    if (!env.ADMIN_ID || from !== String(env.ADMIN_ID)) {
+      await tg(env, 'sendMessage', { chat_id: chat, text: 'This bot is private.' });
+      return new Response('ok');
+    }
+    const text = (msg.text || '').trim();
+    if (text === '/start' || text === '/help') {
+      await tg(env, 'sendMessage', { chat_id: chat, text: 'Send /list to see what is backed up.' });
+      return new Response('ok');
+    }
+    if (text === '/list' || text === '/ls') {
+      await sendList(env, chat, 0);
+      return new Response('ok');
+    }
+    await tg(env, 'sendMessage', { chat_id: chat, text: 'Send /list to see what is backed up.' });
+    return new Response('ok');
+  }
+
+  if (cq) {
+    const from = String((cq.from || {}).id || '');
+    const chat = ((cq.message || {}).chat || {}).id;
+    if (!env.ADMIN_ID || from !== String(env.ADMIN_ID)) {
+      await tg(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: 'Private.' });
+      return new Response('ok');
+    }
+    const data = cq.data || '';
+    await tg(env, 'answerCallbackQuery', { callback_query_id: cq.id });
+    if (data.startsWith('p:')) {
+      await sendList(env, chat, Number(data.slice(2)) || 0);
+    } else if (data.startsWith('s:')) {
+      await sendPicked(env, chat, data.slice(2));
+    }
+    return new Response('ok');
+  }
+  return new Response('ok');
+}
+
+async function allSummaries(env) {
+  const out = [];
+  let cursor = undefined;
+  for (let guard = 0; guard < 20; guard++) {
+    const r = await env.INDEX.list({ prefix: 'sum:', cursor });
+    for (const k of r.keys) {
+      if (k.metadata) out.push({ key: k.name, ...k.metadata });
+    }
+    if (r.list_complete) break;
+    cursor = r.cursor;
+  }
+  out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  return out;
+}
+
+function sizeText(n) {
+  if (!n) return '?';
+  if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
+  return (n / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+async function sendList(env, chat, page) {
+  const rows = await allSummaries(env);
+  if (!rows.length) {
+    await tg(env, 'sendMessage', { chat_id: chat, text: 'Nothing backed up yet.' });
+    return;
+  }
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  const p = Math.min(Math.max(0, page), pages - 1);
+  const slice = rows.slice(p * PAGE, p * PAGE + PAGE);
+
+  const kb = [];
+  for (const r of slice) {
+    const short = b64url(crypto.getRandomValues(new Uint8Array(6))).slice(0, 8);
+    await env.INDEX.put(`sel:${short}`, JSON.stringify({ uid: r.uid, media: r.media }),
+      { expirationTtl: 3600 });
+    const name = String(r.path || '').split('/').pop();
+    const kind = String(r.mime || '').startsWith('video') ? 'video' : 'photo';
+    kb.push([{ text: `${name} · ${sizeText(r.bytes)} · ${kind}`, callback_data: `s:${short}` }]);
+  }
+  const nav = [];
+  if (p > 0) nav.push({ text: '‹ older', callback_data: `p:${p - 1}` });
+  if (p < pages - 1) nav.push({ text: 'newer ›', callback_data: `p:${p + 1}` });
+  if (nav.length) kb.push(nav);
+
+  await tg(env, 'sendMessage', {
+    chat_id: chat,
+    text: `Backed up: ${rows.length}. Page ${p + 1} of ${pages}.`,
+    reply_markup: { inline_keyboard: kb }
+  });
+}
+
+async function partsOf(env, uid, media) {
+  const r = await env.INDEX.list({ prefix: `idx:${uid}:${media}:` });
+  const parts = r.keys.map((k) => ({ n: Number(k.metadata && k.metadata.part) || 1, dest: (k.metadata || {}).dest }))
+    .filter((x) => x.dest);
+  parts.sort((a, b) => a.n - b.n);
+  return parts.map((x) => x.dest);
+}
+
+async function sendPicked(env, chat, short) {
+  const raw = await env.INDEX.get(`sel:${short}`);
+  if (!raw) {
+    await tg(env, 'sendMessage', { chat_id: chat, text: 'That list is old. Send /list again.' });
+    return;
+  }
+  const { uid, media } = JSON.parse(raw);
+  const sumRaw = await env.INDEX.get(`sum:${uid}:${media}`);
+  const sum = sumRaw ? JSON.parse(sumRaw) : null;
+  const parts = await partsOf(env, uid, media);
+  if (!parts.length) {
+    await tg(env, 'sendMessage', { chat_id: chat, text: 'That file has no parts on record.' });
+    return;
+  }
+  const name = String((sum && sum.path) || media).split('/').pop();
+  const bytes = (sum && sum.bytes) || 0;
+
+  if (bytes && bytes <= 50 * 1024 * 1024) {
+    // Small enough for the bot to hand over directly: join here, send once.
+    const buf = new Uint8Array(bytes);
+    let off = 0;
+    for (const d of parts) {
+      const b = await partBytes(env, d);
+      buf.set(b, off);
+      off += b.length;
+    }
+    const fd = new FormData();
+    fd.append('chat_id', String(chat));
+    fd.append('document', new File([buf], name, { type: (sum && sum.mime) || 'application/octet-stream' }));
+    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendDocument`, { method: 'POST', body: fd });
+    return;
+  }
+
+  // Too big for one message: a link that expires and works once.
+  const exp = Date.now() + 15 * 60 * 1000;
+  const payload = `${uid}:${media}:${exp}`;
+  const sig = await hmac(env.TOKEN_KEY, payload);
+  const token = b64url(new TextEncoder().encode(`${payload}:${sig}`));
+  await env.INDEX.put(`tok:${token.slice(-24)}`, '1', { expirationTtl: 900 });
+  const origin = new URL(env.SELF_URL || 'https://rafiqa-backup.mohamedsaym10.workers.dev');
+  const link = `${origin.origin}/dl?t=${encodeURIComponent(token)}`;
+  await tg(env, 'sendMessage', {
+    chat_id: chat,
+    text: `${name} · ${sizeText(bytes)}\nToo big for Telegram to send as one file, so here is a link.\n` +
+          `It works once and dies in 15 minutes.\n${link}`
+  });
+}
+
+async function downloadByToken(env, url) {
+  const t = url.searchParams.get('t') || '';
+  if (!t) return new Response('no', { status: 400 });
+  let payload;
+  try { payload = atob(t.replace(/-/g, '+').replace(/_/g, '/')); } catch (e) { return new Response('bad', { status: 400 }); }
+  const cut = payload.lastIndexOf(':');
+  if (cut < 0) return new Response('bad', { status: 400 });
+  const body = payload.slice(0, cut);
+  const sig = payload.slice(cut + 1);
+  const want = await hmac(env.TOKEN_KEY, body);
+  if (sig !== want) return new Response('bad', { status: 403 });
+  const bits = body.split(':');
+  const uid = bits[0], media = bits[1], exp = Number(bits[2]);
+  if (!exp || Date.now() > exp) return new Response('expired', { status: 410 });
+
+  const useKey = `tok:${t.slice(-24)}`;
+  if (!(await env.INDEX.get(useKey))) return new Response('used', { status: 410 });
+  await env.INDEX.delete(useKey);
+
+  const parts = await partsOf(env, uid, media);
+  if (!parts.length) return new Response('missing', { status: 404 });
+  let i = 0;
+  const stream = new ReadableStream({
+    async pull(controller) {
+      if (i >= parts.length) { controller.close(); return; }
+      try {
+        const b = await partBytes(env, parts[i++]);
+        controller.enqueue(b);
+      } catch (e) {
+        controller.error(e);
+      }
+    }
+  });
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': `attachment; filename="${media}"`
+    }
+  });
+}
