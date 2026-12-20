@@ -1,6 +1,6 @@
 {
   "appId": "app.rafiqa.mobile",
-  "appName": "رفيقة",
+  "appName": "رفيق",
   "webDir": "www",
   "android": {
     "allowMixedContent": false,

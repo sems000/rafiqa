@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">رفيقة</string>
-    <string name="title_activity_main">رفيقة</string>
+    <string name="app_name">رفيق</string>
+    <string name="title_activity_main">رفيق</string>
     <string name="package_name">app.rafiqa.mobile</string>
     <string name="custom_url_scheme">app.rafiqa.mobile</string>
 </resources>
