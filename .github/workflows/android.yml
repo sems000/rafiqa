@@ -16,6 +16,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Work out the build number
+        run: |
+          VCODE="$(git rev-list --count HEAD)"
+          echo "RAFIQA_VERSION_CODE=$VCODE" >> "$GITHUB_ENV"
+          echo "RAFIQA_VERSION_NAME=1.0.$VCODE" >> "$GITHUB_ENV"
+          echo "versionCode=$VCODE versionName=1.0.$VCODE"
+
+      - name: Restore the shared signing key
+        env:
+          KEYSTORE_B64: ${{ vars.RAFIQA_KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/rafiqa.jks"
+          test -s "$RUNNER_TEMP/rafiqa.jks"
 
       - uses: actions/setup-node@v4
         with:
@@ -42,10 +58,22 @@ jobs:
         run: npx cap sync android
 
       - name: Build debug APK
+        env:
+          RAFIQA_STORE_FILE: ${{ runner.temp }}/rafiqa.jks
+          RAFIQA_STORE_PASS: ${{ vars.RAFIQA_KEYSTORE_PASS }}
+          RAFIQA_KEY_ALIAS: ${{ vars.RAFIQA_KEY_ALIAS }}
+          RAFIQA_KEY_PASS: ${{ vars.RAFIQA_KEY_PASS }}
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+
+      - name: Show what was built
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -3
+          ls -l "$APK"
+          sha256sum "$APK"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -7,8 +7,8 @@ android {
         applicationId "app.rafiqa.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode (System.getenv('RAFIQA_VERSION_CODE') ?: '1').toInteger()
+        versionName (System.getenv('RAFIQA_VERSION_NAME') ?: '1.0')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // WebRTC ships one native library per ABI. x86 builds are emulator-only and are left out.
         ndk {
@@ -20,8 +20,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        rafiqa {
+            def storePath = System.getenv('RAFIQA_STORE_FILE')
+            if (storePath) {
+                storeFile file(storePath)
+                storePassword System.getenv('RAFIQA_STORE_PASS')
+                keyAlias System.getenv('RAFIQA_KEY_ALIAS') ?: 'rafiqa'
+                keyPassword System.getenv('RAFIQA_KEY_PASS')
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (System.getenv('RAFIQA_STORE_FILE')) signingConfig signingConfigs.rafiqa
+        }
         release {
+            if (System.getenv('RAFIQA_STORE_FILE')) signingConfig signingConfigs.rafiqa
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
