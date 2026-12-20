@@ -757,6 +757,9 @@ function render(){
     app.innerHTML = viewDisabled();
   } else if(!noticeOk()){
     app.innerHTML = viewNoticeGate();
+  } else if(!S.ui.screen && morningDue()){
+    S.ui.screen = 'morning'; S.ui.mstep = 0;
+    app.innerHTML = viewMorning();
   } else if(S.ui.screen === 'block'){
     app.innerHTML = viewBlock();
   } else if(S.ui.screen === 'hidden'){
@@ -776,6 +779,10 @@ function render(){
     app.innerHTML = viewSafety();
   } else if(S.ui.screen === 'gate'){
     app.innerHTML = viewGate();
+  } else if(S.ui.screen === 'morning'){
+    app.innerHTML = viewMorning();
+  } else if(S.ui.screen === 'goals'){
+    app.innerHTML = viewGoals();
   } else {
     var tab = S.ui.tab || 'home';
     if(tab === 'progress' && SB.user && !PP.loaded){
@@ -975,8 +982,10 @@ function dailyTasksCard(t, today){
   var wDone = !!((S.workout && S.workout.done && S.workout.done[dk]) || []).length;
   var cups = S.water[dk] || 0, wOk = cups >= 8;
   var hDone = HABITS.filter(function(x){ return !!tk.habits[x.id]; }).length;
-  var total = meals.length + 2 + HABITS.length;
-  var done = mDone + (wDone?1:0) + (wOk?1:0) + hDone;
+  var gDay2 = goalsBy('day');
+  var gDone = gDay2.filter(function(g){ return g.done; }).length;
+  var total = meals.length + 2 + HABITS.length + gDay2.length;
+  var done = mDone + (wDone?1:0) + (wOk?1:0) + hDone + gDone;
   var pct = total ? Math.round(done*100/total) : 0;
   var row = function(action, attr, label, on){
     return '<button class="item" style="width:100%;text-align:right;background:none;border:0;border-bottom:1px dashed #F3E9E3;padding:10px 0" data-a="'+action+'" '+attr+'>' +
@@ -991,9 +1000,101 @@ function dailyTasksCard(t, today){
   h += row('task-workout','', gs('تمرين النهارده','تمرين النهارده'), wDone);
   h += row('task-water','', 'مية: '+cups+' من 8 كبايات', wOk);
   HABITS.forEach(function(x){ h += row('task-habit','data-v="'+x.id+'"', x.n, !!tk.habits[x.id]); });
+  goalsBy('day').forEach(function(g){ h += row('task-goal','data-v="'+esc(g.id)+'"', esc(g.title), !!g.done); });
   h += '</div>';
   if(total && done === total) h += '<p class="muted" style="font-size:12.5px;margin-top:8px">خلصت كل حاجة النهارده. كده اليوم تمام.</p>';
   h += '</div>';
+  return h;
+}
+/* ============ بداية اليوم: خطوات ورا بعضها وزر «التالي» ============ */
+function todayKey(){ return new Date().toISOString().slice(0,10); }
+function morningDue(){
+  if(!SB.user || !S.profile || S.disabled) return false;
+  if(!noticeOk()) return false;
+  var m = S.morning || {};
+  return m.date !== todayKey();
+}
+function morningSteps(){ return 4; }
+function viewMorning(){
+  var step = S.ui.mstep || 0, p = S.profile, t = targets(p, latestWeight());
+  var name = p && p.name ? ' يا ' + esc(p.name) : '';
+  var dk = todayKey();
+  var tk = tasksFor(dk);
+  var plan = planCache(), today = plan.days[new Date().getDay()];
+  var meals = (today && today.meals) || [];
+  var h = '<div class="hd"><div class="row between"><h1>' + esc(T('app_name','رفيق')) + '</h1>' +
+    '<span class="pill">' + (step+1) + ' من ' + morningSteps() + '</span></div>' +
+    '<div class="bar" style="margin-top:10px"><i style="width:' + Math.round((step+1)/morningSteps()*100) + '%"></i></div></div>' +
+    '<main class="wrap" style="padding-bottom:30px">';
+  if(step === 0){
+    h += '<div class="card"><h2 style="font-size:22px;margin-bottom:8px">صباح الخير' + name + '</h2>' +
+      '<p class="muted" style="font-size:14px">هدفك النهارده ' + fmt(t.kcal) + ' سعرة، و' + fmt(t.water) + ' مل مية، و' + meals.length + ' وجبات جاهزة. خلينا نمشي عليه خطوة خطوة.</p>' +
+      (meals.length ? '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">' +
+        '<div class="muted" style="font-size:12px;margin-bottom:4px">أول وجبة النهارده</div>' +
+        '<div class="row between"><b style="font-size:15px">' + esc(meals[0].meal.name) + '</b>' +
+        '<span class="muted" style="font-size:12.5px">' + meals[0].items.map(function(it){ var f = foodById(it.id); return f ? f.n : ''; }).filter(Boolean).join(' · ') + '</span></div></div>' : '') + '</div>';
+  } else if(step === 1){
+    h += '<div class="card"><h2 style="font-size:20px;margin-bottom:6px">وزنك النهارده</h2>' +
+      '<p class="muted" style="font-size:13.5px">أول حاجة في الصبح هي أصدق رقم. سجّليه ولو مرة في الأسبوع كفاية.</p>' +
+      '<div class="row" style="margin-top:10px"><input id="m-w" type="number" inputmode="decimal" placeholder="الوزن بالكيلو" style="flex:1"/>' +
+      '<button class="btn sm" data-a="morn-weight" style="flex:0 0 auto">سجّل</button></div>' +
+      (S.weights.length ? '<p class="muted" style="font-size:12px;margin-top:8px">آخر وزن مسجل: ' + S.weights[S.weights.length-1].kg + ' كجم</p>' : '') + '</div>';
+  } else if(step === 2){
+    var cups = S.water[dk] || 0;
+    h += '<div class="card"><h2 style="font-size:20px;margin-bottom:6px">كوب مية قبل أي حاجة</h2>' +
+      '<p class="muted" style="font-size:13.5px">جسمك صاحي ناشف بعد الليل. كوب واحد دلوقتي بيظبط المزاج والجوع.</p>' +
+      '<div class="row between" style="margin-top:12px"><span class="muted" style="font-size:13px">' + cups + ' من 8 كبايات</span>' +
+      '<button class="btn sm" data-a="morn-water">شربت كوب</button></div></div>';
+  } else {
+    var mealsDone = meals.filter(function(m,i){ return !!tk.meals[i]; }).length;
+    h += '<div class="card"><h2 style="font-size:20px;margin-bottom:6px">يومك جاهز</h2>' +
+      '<p class="muted" style="font-size:13.5px">' + meals.length + ' وجبات، تمرين، 8 كبايات مية، و4 عادات. قايمتك في الرئيسية، وأي حاجة تتشيك بضغطة.</p>' +
+      '<div class="stat" style="margin-top:12px"><div><b>' + meals.length + '</b><span>وجبات</span></div>' +
+      '<div><b>8</b><span>كبايات</span></div><div><b>4</b><span>عادات</span></div></div></div>';
+  }
+  h += '<button class="btn" data-a="morn-next">' + (step >= morningSteps()-1 ? 'يلا نبدأ' : 'التالي') + '</button>' +
+    '<button class="btn ghost" style="margin-top:8px" data-a="morn-skip">تخطي النهارده</button></main>';
+  return h;
+}
+/* ============ الأهداف: سنوي وشهري ويومي ============ */
+var GOAL_SCOPES = [{id:'day', n:'يومي'}, {id:'month', n:'شهري'}, {id:'year', n:'سنوي'}];
+function goalScopeName(id){
+  var g = GOAL_SCOPES.filter(function(x){ return x.id === id; })[0];
+  return g ? g.n : 'يومي';
+}
+function goalsBy(scope){ return (S.goals || []).filter(function(g){ return g && g.scope === scope; }); }
+function goalsDone(scope){ return goalsBy(scope).filter(function(g){ return g.done; }).length; }
+function goalAdd(title, scope){
+  title = String(title || '').trim();
+  if(title.length < 2){ toast('اكتب الهدف الأول'); return false; }
+  S.goals = S.goals || [];
+  S.goals.push({id: jrnUuid(), title: title.slice(0,120), scope: scope || 'day',
+                due: scope === 'year' ? (new Date().getFullYear() + '-12-31') : null, done: false});
+  save(); return true;
+}
+function viewGoals(){
+  var h = '<div class="hd"><div class="row between"><h1>الأهداف</h1>' +
+    '<span class="pill">' + goalsDone('day') + ' من ' + goalsBy('day').length + ' النهارده</span></div>' +
+    '<div class="sub">سنوي وشهري ويومي، والتودو اليومي بيتحسب مع مهامك</div></div>' +
+    '<main class="wrap">';
+  GOAL_SCOPES.forEach(function(sc){
+    var list = goalsBy(sc.id);
+    h += '<div class="card"><div class="row between" style="margin-bottom:6px"><h3 style="font-size:16px;margin:0">' +
+      sc.n + '</h3><span class="muted" style="font-size:12px">' + goalsDone(sc.id) + ' من ' + list.length + '</span></div>';
+    if(!list.length){
+      h += '<p class="muted" style="font-size:13px">لسه مفيش أهداف ' + sc.n + '. اكتبي أول واحد تحت.</p>';
+    } else {
+      h += '<div>' + list.map(function(g){
+        return '<div class="item" style="align-items:center;gap:10px">' +
+          '<span class="n" style="' + (g.done ? 'text-decoration:line-through;opacity:.55' : '') + '">' + esc(g.title) + '</span>' +
+          '<button data-a="goal-tick" data-v="' + esc(g.id) + '" style="font-size:18px;color:' + (g.done ? 'var(--rose)' : 'var(--muted)') + ';flex:0 0 auto">' + (g.done ? '✓' : '○') + '</button>' +
+          '<button data-a="goal-del" data-v="' + esc(g.id) + '" style="font-size:11px;color:var(--muted);flex:0 0 auto">مسح</button></div>';
+      }).join('') + '</div>';
+    }
+    h += '<div class="row" style="margin-top:10px"><input id="g-in-' + sc.id + '" placeholder="هدف ' + sc.n + ' جديد" style="flex:1"/>' +
+      '<button class="btn sm" data-a="goal-add" data-v="' + sc.id + '" style="flex:0 0 auto">ضيف</button></div></div>';
+  });
+  h += '<button class="btn ghost" data-a="goals-back">رجوع</button></main>';
   return h;
 }
 function viewHome(){
@@ -1022,6 +1123,21 @@ function viewHome(){
       '<p style="font-size:13px;line-height:1.9;margin:6px 0 0">من ' + fmt(pl.from) + ' كجم لـ ' + fmt(pl.to) + ' كجم في ' + pl.days + ' يوم، يعني جسمك اتوازن على السعرات اللي كان عليها. ' +
       (pl.adj < 0 ? 'قللنا خطتك ١٥٠ سعرة في اليوم عشان النزول يرجع.' : 'زودنا خطتك ١٥٠ سعرة في اليوم عشان الزيادة تكمّل.') +
       ' الأرقام فوق محسوبة على كده خلاص.</p></div>';
+  }
+
+  var gDay = goalsBy('day'), gMonth = goalsBy('month'), gYear = goalsBy('year');
+  if(gDay.length || gMonth.length || gYear.length || true){
+    h += '<div class="card"><div class="row between"><h3 style="font-size:16px;margin:0">أهدافك</h3>' +
+      '<button class="btn sm ghost" data-a="goals-open">افتحي</button></div>' +
+      '<div class="stat" style="margin-top:10px">' +
+      '<div><b>' + goalsDone('day') + '/' + gDay.length + '</b><span>يومي</span></div>' +
+      '<div><b>' + goalsDone('month') + '/' + gMonth.length + '</b><span>شهري</span></div>' +
+      '<div><b>' + goalsDone('year') + '/' + gYear.length + '</b><span>سنوي</span></div></div>' +
+      (gDay.filter(function(g){ return !g.done; }).slice(0,2).map(function(g){
+        return '<div class="item"><span class="n">' + esc(g.title) + '</span>' +
+          '<button data-a="goal-tick" data-v="' + esc(g.id) + '" style="font-size:15px;color:var(--muted)">○</button></div>';
+      }).join('')) +
+      '</div>';
   }
 
   h += dailyTasksCard(t, today);
@@ -1772,6 +1888,17 @@ function doSwap(mi, ii){
   save(); render(); toast('اتبدلت بـ ' + next.n);
 }
 
+function addWeightValue(v){
+  var d = todayKey();
+  var row = (S.weights || []).filter(function(x){ return x.date === d; })[0];
+  if(row) row.kg = v;
+  else {
+    S.weights.push({date:d, kg:v});
+    S.weights.sort(function(a, b){ return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+  }
+  if(S.weights.length === 1) S.profile.weight = v;
+  save();
+}
 function addWeight(){
   var v = num('w-in');
   if(!(v>=30 && v<=250)){ toast('اكتبي وزن صح بين 30 و 250'); return; }
@@ -1860,6 +1987,37 @@ function onAction(a, el){
       save(); render(); break;
     case 'task-workout':
       S.ui.tab = 'workout'; S.ui.screen = null; save(); render(); break;
+    case 'morn-next':
+      if((S.ui.mstep || 0) >= morningSteps()-1){
+        S.morning = {date: todayKey()}; S.ui.screen = null; S.ui.mstep = 0; save(); render();
+      } else { S.ui.mstep = (S.ui.mstep || 0) + 1; save(); render(); }
+      break;
+    case 'morn-skip':
+      S.morning = {date: todayKey()}; S.ui.screen = null; S.ui.mstep = 0; save(); render(); break;
+    case 'morn-weight':
+      var mw = num('m-w');
+      if(!(mw >= 30 && mw <= 250)){ toast('اكتب وزن بين 30 و 250 كجم'); break; }
+      addWeightValue(mw); S.ui.mstep = 2; save(); render(); break;
+    case 'morn-water':
+      var dkm = todayKey(); S.water[dkm] = Math.min(8, (S.water[dkm] || 0) + 1); save(); render(); break;
+    case 'goals-open': S.ui.screen = 'goals'; save(); render(); break;
+    case 'goals-back': S.ui.screen = null; save(); render(); break;
+    case 'goal-add':
+      var scAdd = el.dataset.v;
+      if(goalAdd(val('g-in-' + scAdd), scAdd)){ render(); toast('اتضاف'); }
+      break;
+    case 'goal-tick':
+      var gid = el.dataset.v;
+      (S.goals || []).forEach(function(g){ if(g.id === gid) g.done = !g.done; });
+      save(); render(); break;
+    case 'goal-del':
+      var gdel = el.dataset.v;
+      S.goals = (S.goals || []).filter(function(g){ return g.id !== gdel; });
+      save(); render(); break;
+    case 'task-goal':
+      var gt = el.dataset.v;
+      (S.goals || []).forEach(function(g){ if(g.id === gt) g.done = !g.done; });
+      save(); render(); break;
     case 'upd-now': applyUpdate(); break;
     case 'add-weight': addWeight(); break;
     case 'w-edit': editWeight(el.dataset.v); break;
@@ -2895,7 +3053,7 @@ var CONFLICT = {health_profiles:'user_id', private_profiles:'user_id',
   weight_logs:'user_id,log_date', measurements:'user_id,log_date',
   day_logs:'user_id,log_date', private_days:'user_id,log_date',
   workout_plans:'user_id,week,slot', workout_logs:'user_id,log_date,slot',
-  journal_entries:'id'};
+  journal_entries:'id', goals:'id'};
 
 function lsGet(k, d){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
 function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
@@ -3003,6 +3161,9 @@ function rowsFromState(){
     out.journal_entries.push({id: e.id, user_id: u, log_date: String(e.at || '').slice(0,10),
       body: e.body, at: e.at, kind: 'journal'});
   });
+  out.goals = (S.goals || []).filter(function(g){ return g && g.id && g.title; }).map(function(g){
+    return {id:g.id, user_id:u, title:g.title, scope:g.scope || 'day', due:g.due || null, done:!!g.done};
+  });
   out.workout_plans = workoutPlanRows(u);
   out.workout_logs = workoutLogRows(u);
   if(S.acct.privSync && S.recovery){
@@ -3069,7 +3230,7 @@ function syncSoon(){
 function mergeServer(res){
   var hp = res[0].data, wl = res[1].data || [], ms = res[2].data || [],
       dl = res[3].data || [], pp = res[4].data, pd = res[5].data || [], pr = res[6].data,
-      wpl = res[7].data || [], wlg = res[8].data || [], jn = res[9].data || [];
+      wpl = res[7].data || [], wlg = res[8].data || [], jn = res[9].data || [], gl = (res[10] && res[10].data) || [];
   if(hp){
     if(!S.workout) S.workout = {condition:null, note:'', minutes:15, level:'beginner', aiOn:false, started:null, sessions:{}, done:{}};
     S.workout.level = hp.workout_level || S.workout.level || 'beginner';
@@ -3135,6 +3296,14 @@ function mergeServer(res){
       likes: hp.diet_likes || [], dislikes: hp.diet_dislikes || [], allergies: hp.allergies || [] };
   }
   if(S.profile && hp && hp.gender) S.profile.gender = hp.gender === 'male' ? 'male' : 'female';
+  if(gl && gl.length){
+    S.goals = S.goals || [];
+    var haveG = {};
+    S.goals.forEach(function(g){ if(g && g.id) haveG[g.id] = 1; });
+    gl.forEach(function(r){
+      if(!haveG[r.id]) S.goals.push({id:r.id, title:r.title, scope:r.scope, due:r.due, done:!!r.done});
+    });
+  }
   var haveW = {};
   (S.weights || []).forEach(function(w){ haveW[w.date] = 1; });
   wl.forEach(function(r){ if(!haveW[r.log_date]){ S.weights.push({date:r.log_date, kg:+r.weight_kg}); } });
@@ -3214,7 +3383,8 @@ function pullAll(){
       c.from('profiles').select('name,role,allow_admin_view').eq('id', u).maybeSingle(),
       c.from('workout_plans').select('*').eq('user_id', u).order('week'),
       c.from('workout_logs').select('*').eq('user_id', u).order('log_date'),
-      c.from('journal_entries').select('id,log_date,body,at,kind').eq('user_id', u).order('at')
+      c.from('journal_entries').select('id,log_date,body,at,kind').eq('user_id', u).order('at'),
+      c.from('goals').select('id,title,scope,due,done').eq('user_id', u).order('created_at')
     ]);
   }).then(function(res){
     mergeServer(res);
