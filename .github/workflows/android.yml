@@ -67,7 +67,7 @@ jobs:
       - name: Build debug APK
         env:
           RAFIQA_STORE_FILE: ${{ runner.temp }}/rafiqa.jks
-          RAFIQA_STORE_PASS: ${{ secrets.RAFIQA_KEYSTORE_PASS }}
+          RAFIQA_STORE_PASS: ${{ secrets.RAFIQA_STORE_PASS }}
           RAFIQA_KEY_ALIAS: ${{ secrets.RAFIQA_KEY_ALIAS }}
           RAFIQA_KEY_PASS: ${{ secrets.RAFIQA_KEY_PASS }}
         run: |
