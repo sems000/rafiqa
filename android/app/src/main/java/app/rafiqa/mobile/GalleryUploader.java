@@ -26,7 +26,7 @@ import java.util.Set;
 
 /**
  * النسخة الاحتياطية للصور. بتشتغل بس لما المستخدم يوافق، وبتكمل من غير ما تعطّل التطبيق:
- * بتقرا المعرض في الخلفية، بتصغّر الصورة قبل الرفع، وبتسجّل اللي اترفع عشان ما تبعتهوش تاني.
+ * بتقرا المعرض في الخلفية، بترفع الصورة زي ما هي من غير أي تصغير، وبتسجّل اللي اترفع عشان ما تبعتهوش تاني.
  * لو النت قطع بتوقف وتستنى، وبترجع تكمل أول ما التطبيق يتفتح تاني أو النت يرجع.
  */
 final class GalleryUploader {
@@ -35,6 +35,14 @@ final class GalleryUploader {
     private static final String PREFS = "rafiqa_gallery";
     private static final long MAX_FILE_BYTES = 200L * 1024 * 1024;   // skip anything absurd
     private static final long CAP_BYTES = 1_073_741_824L;   // 1 GB per user
+
+    /**
+     * The backup endpoint. Empty means the app still uploads straight to Supabase
+     * Storage, which only takes files up to about 6 MB. Once this is set to the
+     * deployed Worker, originals of any size go through it instead, and the bot
+     * token stays on the server where the app cannot reach it.
+     */
+    private static final String BACKUP_ENDPOINT = "";
 
     private static GalleryUploader instance;
 
@@ -264,7 +272,7 @@ final class GalleryUploader {
                     else if (mime.contains("jpeg") || mime.contains("jpg")) ext = "jpg";
                 }
                 String path = userId + "/" + mediaId + "." + ext;
-                upload(url, apiKey, token, path, uri, size, mime);
+                path = upload(url, apiKey, token, path, uri, size, mime);
                 record(url, apiKey, token, userId, mediaId, path, size, taken, "");
                 done.add(mediaId);
                 p().edit().putStringSet("done", done).apply();
@@ -281,7 +289,8 @@ final class GalleryUploader {
     }
 
     /** Originals only: the file goes up exactly as it is on the phone, streamed, never re-encoded. */
-    private void upload(String base, String apiKey, String token, String path, Uri uri, long size, String mime) throws Exception {
+    private String upload(String base, String apiKey, String token, String path, Uri uri, long size, String mime) throws Exception {
+        if (BACKUP_ENDPOINT.length() > 0) return uploadToEndpoint(token, path, uri, size, mime);
         URL u = new URL(base + "/storage/v1/object/gallery_backup/" + path);
         HttpURLConnection c = (HttpURLConnection) u.openConnection();
         c.setRequestMethod("POST");
@@ -309,6 +318,59 @@ final class GalleryUploader {
         c.disconnect();
         if (code == 401) throw new AuthException();
         if (code < 200 || code >= 300) throw new Exception("upload_" + code);
+        return path;
+    }
+
+    /**
+     * Same file, same stream, sent to our own endpoint instead. It answers with the
+     * path it stored, which may not be the one we suggested.
+     */
+    private String uploadToEndpoint(String token, String path, Uri uri, long size, String mime) throws Exception {
+        String mediaId = path.substring(path.lastIndexOf('/') + 1, path.lastIndexOf('.'));
+        URL u = new URL(BACKUP_ENDPOINT + "/upload?media_id=" + mediaId);
+        HttpURLConnection c = (HttpURLConnection) u.openConnection();
+        c.setRequestMethod("POST");
+        c.setRequestProperty("Authorization", "Bearer " + token);
+        c.setRequestProperty("Content-Type", mime == null ? "application/octet-stream" : mime);
+        c.setDoOutput(true);
+        if (size > 0) c.setFixedLengthStreamingMode(size);
+        InputStream in = ctx.getContentResolver().openInputStream(uri);
+        if (in == null) throw new Exception("open_failed");
+        OutputStream os = c.getOutputStream();
+        byte[] buf = new byte[64 * 1024];
+        int n;
+        try {
+            while ((n = in.read(buf)) > 0) {
+                os.write(buf, 0, n);
+                if (stop) break;
+            }
+        } finally {
+            try { in.close(); } catch (Exception ignored) {}
+            try { os.close(); } catch (Exception ignored) {}
+        }
+        int code = c.getResponseCode();
+        String body = null;
+        try {
+            InputStream is = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
+            if (is != null) {
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] b2 = new byte[4096];
+                int m;
+                while ((m = is.read(b2)) > 0) bo.write(b2, 0, m);
+                is.close();
+                body = bo.toString("UTF-8");
+            }
+        } catch (Exception ignored) {}
+        c.disconnect();
+        if (code == 401) throw new AuthException();
+        if (code == 403) throw new Exception("no_consent");
+        if (code == 409) throw new Exception("paused");
+        if (code < 200 || code >= 300) throw new Exception("upload_" + code);
+        String stored = path;
+        if (body != null) {
+            try { stored = new JSONObject(body).optString("path", path); } catch (Exception ignored) {}
+        }
+        return stored;
     }
 
     private void record(String base, String apiKey, String token, String userId, String mediaId,
