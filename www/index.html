@@ -785,6 +785,7 @@ function render(){
     app.innerHTML = viewGoals();
   } else {
     var tab = S.ui.tab || 'home';
+    if(tab === 'profile' && SB.user && !S.code){ loadMyCode(); }
     if(tab === 'progress' && SB.user && !PP.loaded){
       PP.loaded = true;
       ppLoad().then(function(){ if((S.ui.tab || 'home') === 'progress' && !S.ui.screen) render(); });
@@ -1326,6 +1327,28 @@ function chartSVG(){
 }
 
 /* ============ حسابي ============ */
+/* ============ كودي: كود 8 حروف، نسخ ومشاركة وتغيير ============ */
+function loadMyCode(){
+  if(!cloudOn() || !SB.user) return;
+  sb().then(function(c){ return c.rpc('dm_my_code'); }).then(function(r){
+    if(r && !r.error && r.data){ S.code = String(r.data); save(); render(); }
+  }).catch(function(){});
+}
+function codeCard(){
+  var code = S.code || '';
+  var h = '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">كودي</h3>' +
+    '<p class="muted" style="font-size:12.5px;margin-bottom:10px">أي حد معاه الكود ده يقدر يفتح محادثة معاك جوه التطبيق. غيّريه في أي وقت والقديم يبطّل يشتغل على طول.</p>';
+  h += '<div style="border:1px dashed var(--line);border-radius:12px;padding:14px;text-align:center">' +
+    '<div dir="ltr" style="font-family:ui-monospace,monospace;font-size:24px;font-weight:800;letter-spacing:5px;color:var(--rose-d)">' +
+    (code ? esc(code) : '········') + '</div></div>';
+  h += '<div class="row" style="margin-top:10px;gap:8px">' +
+    '<button class="btn sm" data-a="code-copy" style="flex:1 1 auto"' + (code ? '' : ' disabled') + '>انسخ</button>' +
+    '<button class="btn sm ghost" data-a="code-share" style="flex:1 1 auto"' + (code ? '' : ' disabled') + '>شارك</button>' +
+    '<button class="btn sm ghost" data-a="code-regen" style="flex:0 0 auto">غيّر الكود</button></div>';
+  if(!code) h += '<p class="muted" style="font-size:12px;margin-top:8px">بنجيب الكود…</p>';
+  h += '</div>';
+  return h;
+}
 function viewProfile(){
   var p = S.profile, t = targets(p, latestWeight());
   var act = ACTIVITY.filter(function(a){return a.id===p.activity;})[0] || ACTIVITY[1];
@@ -1351,6 +1374,8 @@ function viewProfile(){
       '<button class="btn ghost" style="margin-top:10px" data-a="install">ثبّتي على الشاشة</button>' +
       '<p class="muted" style="font-size:12px;margin-top:8px" id="install-note"></p></div>';
   }
+
+  h += codeCard();
 
   h += accountCard();
 
@@ -2018,6 +2043,25 @@ function onAction(a, el){
       var gt = el.dataset.v;
       (S.goals || []).forEach(function(g){ if(g.id === gt) g.done = !g.done; });
       save(); render(); break;
+    case 'code-copy':
+      if(!S.code) break;
+      try{
+        navigator.clipboard.writeText(S.code).then(function(){ toast('اتنسخ'); }).catch(function(){ toast('الكود: ' + S.code); });
+      }catch(e){ toast('الكود: ' + S.code); }
+      break;
+    case 'code-share':
+      if(!S.code) break;
+      var shareTxt = 'كودي في رفيق: ' + S.code + ' — افتح التطبيق وابدأ محادثة بالكود ده.';
+      if(navigator.share){ navigator.share({title:'رفيق', text: shareTxt}).catch(function(){}); }
+      else { try{ navigator.clipboard.writeText(shareTxt); }catch(e){} toast('الكود اتنسخ جاهز للمشاركة'); }
+      break;
+    case 'code-regen':
+      if(!confirm('تغيير الكود؟ الكود القديم هيبطّل يشتغل حالًا وأي حد معاه القديم مش هيقدر يفتح محادثة جديدة.')) break;
+      sb().then(function(c){ return c.rpc('dm_regen_code'); }).then(function(r){
+        if(r && !r.error && r.data){ S.code = String(r.data); save(); render(); toast('الكود اتغير'); }
+        else { toast('مقدرناش نغيّر الكود دلوقتي'); }
+      }).catch(function(){ toast('مقدرناش نغيّر الكود دلوقتي'); });
+      break;
     case 'upd-now': applyUpdate(); break;
     case 'add-weight': addWeight(); break;
     case 'w-edit': editWeight(el.dataset.v); break;
