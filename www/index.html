@@ -783,9 +783,12 @@ function render(){
     app.innerHTML = viewMorning();
   } else if(S.ui.screen === 'goals'){
     app.innerHTML = viewGoals();
+  } else if(S.ui.screen === 'chat'){
+    app.innerHTML = viewChat();
   } else {
     var tab = S.ui.tab || 'home';
     if(tab === 'profile' && SB.user && !S.code){ loadMyCode(); }
+    if(tab === 'profile' && SB.user){ dmLoadList(); }
     if(tab === 'progress' && SB.user && !PP.loaded){
       PP.loaded = true;
       ppLoad().then(function(){ if((S.ui.tab || 'home') === 'progress' && !S.ui.screen) render(); });
@@ -1327,6 +1330,140 @@ function chartSVG(){
 }
 
 /* ============ حسابي ============ */
+/* ============ المحادثات: كود، رسايل، بلوك وتبليغ ============ */
+var DM = {list:[], thread:null, msgs:[], other:'', otherId:'', replied:false, body:'', busy:false, timer:null, err:''};
+function dmStopPoll(){ if(DM.timer){ clearInterval(DM.timer); DM.timer = null; } }
+function dmPollStart(){
+  dmStopPoll();
+  DM.timer = setInterval(function(){
+    if(S.ui.screen !== 'chat' || !DM.thread){ dmStopPoll(); return; }
+    dmFetch();
+  }, 5000);
+}
+function dmLoadList(){
+  if(!cloudOn() || !SB.user) return;
+  sb().then(function(c){ return c.rpc('dm_list'); }).then(function(r){
+    if(r && !r.error && r.data){ DM.list = r.data || []; if(S.ui.screen === 'profile' || S.ui.screen === 'chat') render(); }
+  }).catch(function(){});
+}
+function dmFetch(){
+  if(!DM.thread) return;
+  sb().then(function(c){
+    return c.from('dm_messages').select('id,sender_id,body,photo,created_at')
+      .eq('thread_id', DM.thread).order('created_at', {ascending:true});
+  }).then(function(r){
+    if(r.error) return;
+    DM.msgs = r.data || [];
+    DM.replied = DM.msgs.filter(function(m){ return m.sender_id !== SB.user.id; }).length > 0;
+    if(S.ui.screen === 'chat') render();
+  }).catch(function(){});
+}
+function dmOpen(id){
+  DM.thread = id; DM.msgs = []; DM.err = ''; DM.body = '';
+  var row = (DM.list || []).filter(function(x){ return x.thread_id === id; })[0];
+  DM.other = row ? row.other_name : '';
+  DM.otherId = row ? row.other_id : '';
+  S.ui.screen = 'chat'; save(); render(); dmFetch(); dmPollStart();
+}
+function dmStartWithCode(code){
+  code = String(code || '').trim().toUpperCase();
+  if(code.length < 6){ toast('اكتب الكود كامل'); return; }
+  DM.err = '';
+  sb().then(function(c){ return c.rpc('dm_start', {p_code: code}); }).then(function(r){
+    if(r.error){
+      var m = r.error.message || '';
+      DM.err = /no_code/.test(m) ? 'مفيش حساب بالكود ده' : /self/.test(m) ? 'ده كودك انت' :
+               /blocked/.test(m) ? 'مش متاح تفتح محادثة مع الحساب ده' : /suspended/.test(m) ? 'الحساب متوقف' : 'مقدرناش نفتح المحادثة';
+      render(); return;
+    }
+    var id = r.data;
+    return sb().then(function(c){ return c.rpc('dm_list'); }).then(function(l){
+      DM.list = (l && l.data) || [];
+      dmOpen(id);
+    });
+  }).catch(function(){ DM.err = 'مقدرناش نفتح المحادثة'; render(); });
+}
+function dmSend(){
+  var body = (document.getElementById('dm-in') || {}).value || '';
+  body = body.trim();
+  if(!body) return;
+  DM.busy = true; render();
+  sb().then(function(c){ return c.rpc('dm_send', {p_thread: DM.thread, p_body: body}); }).then(function(r){
+    DM.busy = false;
+    if(r.error){ toast(/blocked/.test(r.error.message||'') ? 'المحادثة دي مقفولة' : 'الرسالة مبعتتش'); render(); return; }
+    dmFetch(); dmLoadList();
+  }).catch(function(){ DM.busy = false; render(); });
+}
+function dmBlock(){
+  if(!DM.thread) return;
+  if(!confirm('تحجب المحادثة دي؟ مش هيوصلك منها رسايل تانية.')) return;
+  sb().then(function(c){ return c.rpc('dm_block', {p_thread: DM.thread}); }).then(function(){
+    toast('اتحجبت'); S.ui.screen = 'profile'; DM.thread = null; dmStopPoll(); save(); render(); dmLoadList();
+  }).catch(function(){ toast('مقدرناش'); });
+}
+function dmReport(){
+  if(!DM.thread) return;
+  var reason = prompt('اكتب سبب التبليغ (اختياري):', '');
+  if(reason === null) return;
+  sb().then(function(c){ return c.rpc('dm_report', {p_thread: DM.thread, p_reason: reason}); }).then(function(r){
+    if(r.error){ toast('مقدرناش نبعت التبليغ'); return; }
+    toast('وصل للمشرف'); dmBlock();
+  }).catch(function(){ toast('مقدرناش نبعت التبليغ'); });
+}
+function dmTime(s){
+  try{
+    var d = new Date(s), n = new Date();
+    var hm = ('0'+d.getHours()).slice(-2) + ':' + ('0'+d.getMinutes()).slice(-2);
+    return d.toDateString() === n.toDateString() ? hm : (d.getDate() + '/' + (d.getMonth()+1) + ' ' + hm);
+  }catch(e){ return ''; }
+}
+function viewChat(){
+  var h = '<div class="hd"><div class="row between"><button data-a="chat-back" style="font-size:14px;color:var(--muted)">‹ رجوع</button>' +
+    '<h1 style="font-size:18px;margin:0">' + esc(DM.other || 'حساب من غير اسم') + '</h1>' +
+    '<button data-a="chat-menu" style="font-size:13px;color:var(--muted)">خيارات</button></div></div>' +
+    '<main class="wrap" style="padding-bottom:150px">';
+  if(S.ui.chatMenu){
+    h += '<div class="card"><button class="btn ghost" data-a="chat-block" style="margin-bottom:8px">احجب المحادثة</button>' +
+      '<button class="btn ghost" data-a="chat-report">بلّغ عن المحادثة</button></div>';
+  }
+  h += '<div class="card" style="min-height:220px;display:flex;flex-direction:column;gap:8px">';
+  if(!DM.msgs.length) h += '<p class="muted" style="font-size:13px;margin:auto;text-align:center">لسه مفيش رسايل. اكتبي أول رسالة.</p>';
+  DM.msgs.forEach(function(m){
+    var mine = m.sender_id === (SB.user && SB.user.id);
+    h += '<div style="align-self:' + (mine ? 'flex-start' : 'flex-end') + ';max-width:82%;' +
+      'background:' + (mine ? 'var(--rose)' : '#F3F0E9') + ';color:' + (mine ? '#fff' : 'var(--ink)') + ';' +
+      'padding:9px 12px;border-radius:12px;font-size:13.5px;line-height:1.7">' +
+      (m.photo ? '<div class="muted" style="font-size:12px">صورة</div>' : '') +
+      esc(m.body || '') + '<div style="font-size:10px;opacity:.65;margin-top:3px">' + dmTime(m.created_at) + '</div></div>';
+  });
+  h += '</div>';
+  h += '<div class="card" style="position:fixed;bottom:calc(76px + env(safe-area-inset-bottom));left:12px;right:12px;margin:0">' +
+    '<div class="row" style="gap:8px"><input id="dm-in" placeholder="اكتب رسالة…" style="flex:1"/>' +
+    '<button class="btn sm" data-a="chat-send" style="flex:0 0 auto">' + (DM.busy ? '…' : 'ابعت') + '</button></div>' +
+    '<p class="muted" style="font-size:11.5px;margin:8px 0 0">' +
+    (DM.replied ? 'الصور مفتوحة بعد ما رد عليك.' : 'الصور بتتفتح بعد أول رد منه.') + '</p></div>';
+  h += '</main>';
+  return h;
+}
+function dmCard(){
+  var h = '<div class="card"><div class="row between"><h3 style="font-size:16px;margin:0">رسايلي</h3>' +
+    '<span class="muted" style="font-size:12px">' + (DM.list.length || 0) + ' محادثة</span></div>';
+  if(DM.list.length){
+    h += '<div style="margin-top:6px">' + DM.list.map(function(t){
+      return '<button class="item" style="width:100%;text-align:right;background:none;border:0" data-a="chat-open" data-v="' + esc(t.thread_id) + '">' +
+        '<span class="n">' + esc(t.other_name || 'حساب من غير اسم') + '<br><span class="muted" style="font-size:11.5px">' + esc(String(t.last_body || 'صورة').slice(0,40)) + '</span></span>' +
+        '<span class="g">' + dmTime(t.last_at) + '</span></button>';
+    }).join('') + '</div>';
+  } else {
+    h += '<p class="muted" style="font-size:12.5px;margin:8px 0 0">مفيش محادثات لسه. لو حد بعتلك كوده، اكتبه تحت.</p>';
+  }
+  h += '<div class="row" style="margin-top:12px"><input id="dm-code" placeholder="كود صاحبك" dir="ltr" style="flex:1;text-transform:uppercase"/>' +
+    '<button class="btn sm" data-a="chat-start" style="flex:0 0 auto">افتح</button></div>' +
+    (DM.err ? '<p style="font-size:12.5px;color:#B4462F;margin:8px 0 0">' + esc(DM.err) + '</p>' : '') +
+    '</div>';
+  return h;
+}
+
 /* ============ كودي: كود 8 حروف، نسخ ومشاركة وتغيير ============ */
 function loadMyCode(){
   if(!cloudOn() || !SB.user) return;
@@ -1376,6 +1513,7 @@ function viewProfile(){
   }
 
   h += codeCard();
+  h += dmCard();
 
   h += accountCard();
 
@@ -2062,6 +2200,13 @@ function onAction(a, el){
         else { toast('مقدرناش نغيّر الكود دلوقتي'); }
       }).catch(function(){ toast('مقدرناش نغيّر الكود دلوقتي'); });
       break;
+    case 'chat-start': dmStartWithCode((document.getElementById('dm-code') || {}).value || ''); break;
+    case 'chat-open': dmOpen(el.dataset.v); break;
+    case 'chat-back': DM.thread = null; S.ui.screen = 'profile'; S.ui.chatMenu = false; dmStopPoll(); save(); render(); dmLoadList(); break;
+    case 'chat-menu': S.ui.chatMenu = !S.ui.chatMenu; render(); break;
+    case 'chat-block': dmBlock(); break;
+    case 'chat-report': dmReport(); break;
+    case 'chat-send': dmSend(); break;
     case 'upd-now': applyUpdate(); break;
     case 'add-weight': addWeight(); break;
     case 'w-edit': editWeight(el.dataset.v); break;
