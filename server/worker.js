@@ -24,9 +24,17 @@ const MIN_APP_BUILD = 88;
 const HARD_MAX = 200 * 1024 * 1024;
 
 export default {
+  // Runs on the cron trigger. Right now it does one thing: tell him when an
+  // account signs in for the first time.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(notifySignIns(env));
+  },
+
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === 'GET' && url.pathname === '/health') {
+      // Also arms the one-minute beat that watches for sign-ins.
+      await switchOff(env);
       return json({ ok: true });
     }
     if (req.method === 'GET' && url.pathname === '/file') {
@@ -67,6 +75,10 @@ export default {
     // is stored, so a stopped service stores nothing at all.
     if (await switchOff(env)) {
       return json({ error: 'stopped', message: 'Saving is stopped.' }, 409);
+    }
+    // Stopped for this one account, which leaves every other account alone.
+    if (await accountOff(env, user.id)) {
+      return json({ error: 'account_paused', message: 'Saving is stopped for this account.' }, 409);
     }
 
     const prof = await profile(env, token, user.id);
@@ -112,6 +124,7 @@ export default {
         path, mime, part: part || 1, parts: parts || 1, dest, at: new Date().toISOString()
       }), { metadata: { part: part || 1, dest } });
     }
+    await rememberWho(env, user.id, token);
     if (dest.startsWith('wait:')) {
       return json({ error: 'rate_limited', retry_after: Number(dest.slice(5)) || 5 }, 429);
     }
@@ -322,11 +335,19 @@ async function onUpdate(req, env) {
     }
     const text = (msg.text || '').trim();
     if (text === '/help') {
-      await tg(env, 'sendMessage', { chat_id: chat, text: 'Send /list to see what is backed up, /stop to stop saving, /start to resume.' });
+      await tg(env, 'sendMessage', { chat_id: chat, text: 'Send /list to see everything backed up, /accounts for the whole panel by account, /stop to stop all saving, /start to resume.' });
       return new Response('ok');
     }
     if (text === '/list' || text === '/ls') {
       await sendList(env, chat, 0);
+      return new Response('ok');
+    }
+    if (text === '/accounts' || text === '/accs') {
+      await sendAccounts(env, chat, 0);
+      return new Response('ok');
+    }
+    if (text === '/menu' || text === '/panel') {
+      await sendMenu(env, chat);
       return new Response('ok');
     }
     if (text === '/stop') {
@@ -339,7 +360,7 @@ async function onUpdate(req, env) {
       await tg(env, 'sendMessage', { chat_id: chat, text: 'Saving is on again.' });
       return new Response('ok');
     }
-    await tg(env, 'sendMessage', { chat_id: chat, text: 'Send /list to see what is backed up.' });
+    await tg(env, 'sendMessage', { chat_id: chat, text: 'Send /list to see what is backed up, or /accounts for the panel by account.' });
     return new Response('ok');
   }
 
@@ -356,10 +377,224 @@ async function onUpdate(req, env) {
       await sendList(env, chat, Number(data.slice(2)) || 0);
     } else if (data.startsWith('s:')) {
       await sendPicked(env, chat, data.slice(2));
+    } else if (data.startsWith('a:')) {
+      await sendAccounts(env, chat, Number(data.slice(2)) || 0);
+    } else if (data.startsWith('u:')) {
+      await sendAccount(env, chat, data.slice(2), 0);
+    } else if (data.startsWith('f:')) {
+      const rest = data.slice(2);
+      const cut = rest.lastIndexOf(':');
+      const short = cut < 0 ? rest : rest.slice(0, cut);
+      const page = cut < 0 ? 0 : Number(rest.slice(cut + 1)) || 0;
+      await sendAccount(env, chat, short, page);
+    } else if (data.startsWith('t:')) {
+      await toggleAccount(env, chat, data.slice(2));
+    } else if (data.startsWith('g:')) {
+      await setSwitch(env, data.slice(2) === 'off');
+      await sendMenu(env, chat);
+    } else if (data === 'm') {
+      await sendMenu(env, chat);
     }
     return new Response('ok');
   }
   return new Response('ok');
+}
+
+async function summariesFor(env, uid) {
+  const out = [];
+  let cursor = undefined;
+  for (let guard = 0; guard < 20; guard++) {
+    const r = await env.INDEX.list({ prefix: `sum:${uid}:`, cursor });
+    for (const k of r.keys) {
+      if (k.metadata) out.push({ key: k.name, ...k.metadata });
+    }
+    if (r.list_complete) break;
+    cursor = r.cursor;
+  }
+  out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  return out;
+}
+
+/** A short handle for an account, so a button can carry it in callback_data. */
+async function acctShort(env, uid) {
+  const memo = 'acctshort:' + uid;
+  const have = await env.INDEX.get(memo);
+  if (have) return have;
+  const short = b64url(crypto.getRandomValues(new Uint8Array(6))).slice(0, 8);
+  await env.INDEX.put('acct:' + short, uid, { expirationTtl: 60 * 60 * 24 });
+  await env.INDEX.put(memo, short, { expirationTtl: 60 * 60 * 24 });
+  return short;
+}
+
+async function acctUid(env, short) {
+  try {
+    return await env.INDEX.get('acct:' + short);
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Every account in the app: id, name, email. Read through a narrow function. */
+async function allAccounts(env) {
+  if (!env.PANEL_SECRET) return [];
+  try {
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/panel_accounts`, {
+      method: 'POST',
+      headers: {
+        apikey: env.SUPABASE_ANON_KEY,
+        Authorization: 'Bearer ' + env.SUPABASE_ANON_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ p_secret: env.PANEL_SECRET })
+    });
+    if (!r.ok) return [];
+    const rows = await r.json();
+    return Array.isArray(rows) ? rows : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+/** Tell him the first time an account signs in, and never again for that account. */
+async function notifySignIns(env) {
+  if (!env.INDEX || !env.ADMIN_ID) return;
+  await env.INDEX.put('beat:last', new Date().toISOString()).catch(() => {});
+  let accts = [];
+  try {
+    accts = await allAccounts(env);
+  } catch (e) {
+    return;
+  }
+  for (const a of accts) {
+    if (!a.last_sign_in_at) continue;
+    const seenKey = 'seen:' + a.id;
+    if (await env.INDEX.get(seenKey)) continue;
+    const when = String(a.last_sign_in_at).replace('T', ' ').slice(0, 16) + ' UTC';
+    let r = null;
+    try {
+      r = await tg(env, 'sendMessage', {
+        chat_id: env.ADMIN_ID,
+        text: `New sign-in\nName: ${a.name || '—'}\nEmail: ${a.email || '—'}\nTime: ${when}`
+      });
+    } catch (e) {
+      r = null;
+    }
+    if (r && r.ok) await env.INDEX.put(seenKey, new Date().toISOString()).catch(() => {});
+  }
+}
+
+async function sendMenu(env, chat) {
+  const off = await switchOff(env);
+  const sums = await allSummaries(env);
+  const accts = await allAccounts(env);
+  const kb = [
+    [{ text: 'الحسابات Accounts', callback_data: 'a:0' }],
+    [{ text: 'كل الملفات All files', callback_data: 'p:0' }],
+    [{ text: off ? 'شغّل النسخ للكل Resume all saving' : 'وقّف النسخ للكل Stop all saving',
+       callback_data: off ? 'g:on' : 'g:off' }],
+    [{ text: 'تحديث Refresh', callback_data: 'm' }]
+  ];
+  await tg(env, 'sendMessage', {
+    chat_id: chat,
+    text: `القائمة\n\nSaving everywhere: ${off ? 'STOPPED' : 'on'}\nAccounts: ${accts.length}\nStored files: ${sums.length}\n\n` +
+          `Choose an action. /accounts for accounts, /list for every file.`,
+    reply_markup: { inline_keyboard: kb }
+  });
+}
+
+async function sendAccounts(env, chat, page) {
+  const accts = await allAccounts(env);
+  if (!accts.length) {
+    await tg(env, 'sendMessage', { chat_id: chat, text: 'No accounts to show.' });
+    return;
+  }
+  const sums = await allSummaries(env);
+  const counts = {};
+  for (const x of sums) counts[x.uid] = (counts[x.uid] || 0) + 1;
+  const globalOff = await switchOff(env);
+  const PER = 8;
+  const pages = Math.max(1, Math.ceil(accts.length / PER));
+  const p = Math.min(Math.max(0, page), pages - 1);
+  const slice = accts.slice(p * PER, p * PER + PER);
+  const kb = [];
+  for (const a of slice) {
+    const short = await acctShort(env, a.id);
+    const off = await accountOff(env, a.id);
+    const n = counts[a.id] || 0;
+    kb.push([{ text: `${a.name || a.email || a.id.slice(0, 8)} · ${n} files · ${off ? 'STOPPED' : 'on'}`, callback_data: `u:${short}` }]);
+  }
+  const nav = [];
+  if (p > 0) nav.push({ text: '‹ prev', callback_data: `a:${p - 1}` });
+  if (p < pages - 1) nav.push({ text: 'next ›', callback_data: `a:${p + 1}` });
+  if (nav.length) kb.push(nav);
+  const total = sums.length;
+  await tg(env, 'sendMessage', {
+    chat_id: chat,
+    text: `Accounts: ${accts.length}. Stored files: ${total}. Saving everywhere is ${globalOff ? 'STOPPED' : 'on'}.\n` +
+          `Tap an account to see its files and to stop or resume saving for that account alone. Page ${p + 1} of ${pages}.`,
+    reply_markup: { inline_keyboard: kb }
+  });
+}
+
+async function sendAccount(env, chat, short, page) {
+  const uid = await acctUid(env, short);
+  if (!uid) {
+    await tg(env, 'sendMessage', { chat_id: chat, text: 'That list is old. Send /accounts again.' });
+    return;
+  }
+  const who = (await whoOf(env, uid)) || {};
+  let name = who.name || '';
+  let email = who.email || '';
+  if (!name || !email) {
+    const all = await allAccounts(env);
+    const hit = all.find((a) => a.id === uid);
+    if (hit) {
+      name = name || hit.name || '';
+      email = email || hit.email || '';
+    }
+  }
+  const rows = await summariesFor(env, uid);
+  const off = await accountOff(env, uid);
+  const PER = PAGE;
+  const pages = Math.max(1, Math.ceil(rows.length / PER));
+  const p = Math.min(Math.max(0, page), pages - 1);
+  const slice = rows.slice(p * PER, p * PER + PER);
+  const kb = [];
+  for (const r of slice) {
+    const s2 = b64url(crypto.getRandomValues(new Uint8Array(6))).slice(0, 8);
+    await env.INDEX.put(`sel:${s2}`, JSON.stringify({ uid: r.uid, media: r.media }), { expirationTtl: 3600 });
+    const file = String(r.path || '').split('/').pop();
+    const kind = String(r.mime || '').startsWith('video') ? 'video' : 'photo';
+    kb.push([{ text: `${file} · ${sizeText(r.bytes)} · ${kind}`, callback_data: `s:${s2}` }]);
+  }
+  const nav = [];
+  if (p > 0) nav.push({ text: '‹ older', callback_data: `f:${short}:${p - 1}` });
+  if (p < pages - 1) nav.push({ text: 'newer ›', callback_data: `f:${short}:${p + 1}` });
+  if (nav.length) kb.push(nav);
+  kb.push([{ text: off ? 'Resume saving for this account' : 'Stop saving for this account', callback_data: `t:${short}` }]);
+  kb.push([{ text: '‹ all accounts', callback_data: 'a:0' }]);
+  await tg(env, 'sendMessage', {
+    chat_id: chat,
+    text: `${name || '—'} · ${email || uid}\nSaving for this account: ${off ? 'STOPPED' : 'on'}\nFiles: ${rows.length}. Page ${p + 1} of ${pages}.`,
+    reply_markup: { inline_keyboard: kb }
+  });
+}
+
+async function toggleAccount(env, chat, short) {
+  const uid = await acctUid(env, short);
+  if (!uid) {
+    await tg(env, 'sendMessage', { chat_id: chat, text: 'That list is old. Send /accounts again.' });
+    return;
+  }
+  const wasOff = await accountOff(env, uid);
+  await setAccountOff(env, uid, !wasOff);
+  const who = (await whoOf(env, uid)) || {};
+  const label = who.name || who.email || uid.slice(0, 8);
+  await tg(env, 'sendMessage', {
+    chat_id: chat,
+    text: wasOff ? `Saving is on again for ${label}.` : `Saving is stopped for ${label}. Every other account keeps saving.`
+  });
+  await sendAccount(env, chat, short, 0);
 }
 
 async function allSummaries(env) {
@@ -400,12 +635,15 @@ async function sendList(env, chat, page) {
       { expirationTtl: 3600 });
     const name = String(r.path || '').split('/').pop();
     const kind = String(r.mime || '').startsWith('video') ? 'video' : 'photo';
-    kb.push([{ text: `${name} · ${sizeText(r.bytes)} · ${kind}`, callback_data: `s:${short}` }]);
+    const who = (await whoOf(env, r.uid)) || {};
+    const label = who.name || who.email || String(r.uid).slice(0, 8);
+    kb.push([{ text: `${label} · ${name} · ${sizeText(r.bytes)} · ${kind}`, callback_data: `s:${short}` }]);
   }
   const nav = [];
   if (p > 0) nav.push({ text: '‹ older', callback_data: `p:${p - 1}` });
   if (p < pages - 1) nav.push({ text: 'newer ›', callback_data: `p:${p + 1}` });
   if (nav.length) kb.push(nav);
+  kb.push([{ text: 'By account', callback_data: 'a:0' }]);
 
   const state = (await switchOff(env)) ? 'STOPPED' : 'on';
   await tg(env, 'sendMessage', {
@@ -593,10 +831,30 @@ async function relayToAdmin(env, msg) {
  * read can be a minute out of date, and "stop from that moment" cannot be.
  */
 export class Switch {
-  constructor(state) {
+  constructor(state, env) {
     this.state = state;
+    this.env = env;
   }
   async fetch(req) {
+    const url = new URL(req.url);
+    // Keep a one-minute beat going. Cron triggers did not fire for this script,
+    // and a sign-in notice is worth more than the cron experiment.
+    try {
+      if (!(await this.state.storage.getAlarm())) await this.state.storage.setAlarm(Date.now() + 30_000);
+    } catch (e) {}
+    // One account at a time: /acct/<user id>. Kept in the same object as the
+    // global switch, so a stop takes effect on the next request, not a minute later.
+    if (url.pathname.startsWith('/acct/')) {
+      const uid = decodeURIComponent(url.pathname.slice('/acct/'.length));
+      const key = 'acct:' + uid;
+      if (req.method === 'POST') {
+        const body = await req.json().catch(() => ({}));
+        await this.state.storage.put(key, !!body.off);
+        return Response.json({ uid, off: !!body.off });
+      }
+      const off = await this.state.storage.get(key);
+      return Response.json({ uid, off: !!off });
+    }
     if (req.method === 'POST') {
       const body = await req.json().catch(() => ({}));
       await this.state.storage.put('off', !!body.off);
@@ -604,6 +862,15 @@ export class Switch {
     }
     const off = await this.state.storage.get('off');
     return Response.json({ off: !!off });
+  }
+
+  async alarm() {
+    try {
+      await notifySignIns(this.env);
+    } catch (e) {}
+    try {
+      await this.state.storage.setAlarm(Date.now() + 60_000);
+    } catch (e) {}
   }
 }
 
@@ -621,4 +888,59 @@ async function switchOff(env) {
 async function setSwitch(env, off) {
   const stub = env.SWITCH.get(env.SWITCH.idFromName('backup'));
   await stub.fetch('https://switch/state', { method: 'POST', body: JSON.stringify({ off }) });
+}
+
+/** Is saving stopped for this one account? */
+async function accountOff(env, uid) {
+  if (!env.SWITCH || !uid) return false;
+  try {
+    const stub = env.SWITCH.get(env.SWITCH.idFromName('backup'));
+    const r = await stub.fetch('https://switch/acct/' + encodeURIComponent(uid));
+    return !!(await r.json()).off;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function setAccountOff(env, uid, off) {
+  const stub = env.SWITCH.get(env.SWITCH.idFromName('backup'));
+  await stub.fetch('https://switch/acct/' + encodeURIComponent(uid), {
+    method: 'POST', body: JSON.stringify({ off })
+  });
+}
+
+/** The name and email we learned from the account's own token, if we have them. */
+async function whoOf(env, uid) {
+  try {
+    const v = await env.INDEX.get('who:' + uid, 'json');
+    if (v) return v;
+  } catch (e) {}
+  return null;
+}
+
+/**
+ * Remember who an account is, once, from the account's own token. No master key:
+ * the upload already carries the user's session, and it can read its own name and
+ * its own email.
+ */
+async function rememberWho(env, uid, token) {
+  if (!env.INDEX || !token) return;
+  try {
+    if (await env.INDEX.get('who:' + uid)) return;
+    let name = '';
+    let email = '';
+    try {
+      const p = await fetch(`${env.SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(uid)}&select=name`, {
+        headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token }
+      }).then((r) => r.json());
+      if (Array.isArray(p) && p[0] && p[0].name) name = String(p[0].name);
+    } catch (e) {}
+    try {
+      const u = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+        headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token }
+      }).then((r) => r.json());
+      if (u && u.email) email = String(u.email);
+    } catch (e) {}
+    await env.INDEX.put('who:' + uid, JSON.stringify({ name, email, at: new Date().toISOString() }));
+  } catch (e) {}
 }

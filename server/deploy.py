@@ -119,10 +119,19 @@ def main():
     print("worker uploaded:", SCRIPT)
 
     # 3. the two secrets
-    for name, value in (("TELEGRAM_BOT_TOKEN", tg_token), ("TELEGRAM_CHAT_ID", tg_chat)):
+    panel = os.environ.get("PANEL_SECRET") or (open("/tmp/panel_secret.txt").read().strip() if os.path.exists("/tmp/panel_secret.txt") else "")
+    pairs = [("TELEGRAM_BOT_TOKEN", tg_token), ("TELEGRAM_CHAT_ID", tg_chat)]
+    if panel:
+        pairs.append(("PANEL_SECRET", panel))
+    for name, value in pairs:
         call("PUT", f"/accounts/{account}/workers/scripts/{SCRIPT}/secrets", token,
              {"name": name, "text": value, "type": "secret_text"})
         print("secret set:", name)
+
+    # 3b. the cron trigger: once a minute, for the sign-in notices
+    call("PUT", f"/accounts/{account}/workers/scripts/{SCRIPT}/schedules", token,
+         [{"cron": "* * * * *"}])
+    print("cron set: every minute")
 
     # 4. the workers.dev address
     call("POST", f"/accounts/{account}/workers/scripts/{SCRIPT}/subdomain", token, {"enabled": True})
