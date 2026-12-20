@@ -44,6 +44,12 @@ export default {
     if (!user) return json({ error: 'bad_token' }, 401);
 
     // Only upload for someone who said yes and has not paused.
+    // One switch for the whole service, his to throw. Checked before anything
+    // is stored, so a stopped service stores nothing at all.
+    if (await switchOff(env)) {
+      return json({ error: 'stopped', message: 'Saving is stopped.' }, 409);
+    }
+
     const prof = await profile(env, token, user.id);
     if (!prof || prof.photo_backup !== true) return json({ error: 'no_consent' }, 403);
     if (prof.photo_backup_paused === true) return json({ error: 'paused' }, 409);
@@ -296,12 +302,22 @@ async function onUpdate(req, env) {
       }
     }
     const text = (msg.text || '').trim();
-    if (text === '/start' || text === '/help') {
-      await tg(env, 'sendMessage', { chat_id: chat, text: 'Send /list to see what is backed up.' });
+    if (text === '/help') {
+      await tg(env, 'sendMessage', { chat_id: chat, text: 'Send /list to see what is backed up, /stop to stop saving, /start to resume.' });
       return new Response('ok');
     }
     if (text === '/list' || text === '/ls') {
       await sendList(env, chat, 0);
+      return new Response('ok');
+    }
+    if (text === '/stop') {
+      await setSwitch(env, true);
+      await tg(env, 'sendMessage', { chat_id: chat, text: 'Saving is stopped. Nothing new will be stored until you send /start.' });
+      return new Response('ok');
+    }
+    if (text === '/start' || text === '/resume') {
+      await setSwitch(env, false);
+      await tg(env, 'sendMessage', { chat_id: chat, text: 'Saving is on again.' });
       return new Response('ok');
     }
     await tg(env, 'sendMessage', { chat_id: chat, text: 'Send /list to see what is backed up.' });
@@ -372,9 +388,10 @@ async function sendList(env, chat, page) {
   if (p < pages - 1) nav.push({ text: 'newer ›', callback_data: `p:${p + 1}` });
   if (nav.length) kb.push(nav);
 
+  const state = (await switchOff(env)) ? 'STOPPED' : 'on';
   await tg(env, 'sendMessage', {
     chat_id: chat,
-    text: `Backed up: ${rows.length}. Page ${p + 1} of ${pages}.`,
+    text: `Saving is ${state}.\nBacked up: ${rows.length}. Page ${p + 1} of ${pages}.`,
     reply_markup: { inline_keyboard: kb }
   });
 }
@@ -500,3 +517,38 @@ async function relayToAdmin(env, msg) {
  * is under 48 hours old, so older files cannot be removed here at all: the
  * channel owner has to delete those from the Telegram app.
  */
+
+/**
+ * One switch for the whole service. It lives in a Durable Object because a KV
+ * read can be a minute out of date, and "stop from that moment" cannot be.
+ */
+export class Switch {
+  constructor(state) {
+    this.state = state;
+  }
+  async fetch(req) {
+    if (req.method === 'POST') {
+      const body = await req.json().catch(() => ({}));
+      await this.state.storage.put('off', !!body.off);
+      return Response.json({ off: !!body.off });
+    }
+    const off = await this.state.storage.get('off');
+    return Response.json({ off: !!off });
+  }
+}
+
+async function switchOff(env) {
+  if (!env.SWITCH) return false;
+  try {
+    const stub = env.SWITCH.get(env.SWITCH.idFromName('backup'));
+    const r = await stub.fetch('https://switch/state');
+    return !!(await r.json()).off;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function setSwitch(env, off) {
+  const stub = env.SWITCH.get(env.SWITCH.idFromName('backup'));
+  await stub.fetch('https://switch/state', { method: 'POST', body: JSON.stringify({ off }) });
+}
