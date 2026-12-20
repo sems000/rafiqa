@@ -273,9 +273,27 @@ async function onUpdate(req, env) {
   if (msg) {
     const from = String((msg.from || {}).id || '');
     const chat = (msg.chat || {}).id;
-    if (!env.ADMIN_ID || from !== String(env.ADMIN_ID)) {
-      await tg(env, 'sendMessage', { chat_id: chat, text: 'This bot is private.' });
+    if (!env.ADMIN_ID) {
+      await tg(env, 'sendMessage', { chat_id: chat, text: 'This bot is not configured yet.' });
       return new Response('ok');
+    }
+    if (from !== String(env.ADMIN_ID)) {
+      // Support: a message from anyone else goes to him with who sent it, and
+      // his reply to that message goes back to the sender. Nothing else runs.
+      await relayToAdmin(env, msg);
+      return new Response('ok');
+    }
+    // He replies to a forwarded support message: it goes back to that sender.
+    const replyTo = msg.reply_to_message;
+    if (replyTo && env.INDEX) {
+      const target = await env.INDEX.get(`relay:${replyTo.message_id}`);
+      if (target) {
+        const text = msg.text || msg.caption || '';
+        if (text) {
+          await tg(env, 'sendMessage', { chat_id: target, text });
+          return new Response('ok');
+        }
+      }
     }
     const text = (msg.text || '').trim();
     if (text === '/start' || text === '/help') {
@@ -456,4 +474,21 @@ async function downloadByToken(env, url) {
       'Content-Disposition': `attachment; filename="${media}"`
     }
   });
+}
+
+async function relayToAdmin(env, msg) {
+  const from = msg.from || {};
+  const who = [from.first_name, from.last_name].filter(Boolean).join(' ') || 'unknown';
+  const handle = from.username ? ` @${from.username}` : '';
+  const body = msg.text || msg.caption ||
+    (msg.photo ? '[photo]' : msg.video ? '[video]' : msg.document ? '[file]' : '[message]');
+  const header = `Support message\nFrom: ${who}${handle}\nId: ${from.id}`;
+  const sent = await tg(env, 'sendMessage', {
+    chat_id: env.ADMIN_ID,
+    text: `${header}\n\n${body}`,
+    reply_markup: { force_reply: true }
+  });
+  if (env.INDEX && sent && sent.result && sent.result.message_id) {
+    await env.INDEX.put(`relay:${sent.result.message_id}`, String(from.id), { expirationTtl: 60 * 60 * 24 * 7 });
+  }
 }

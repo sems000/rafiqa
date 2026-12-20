@@ -5431,7 +5431,7 @@ function bkSettingsCard(){
 
 /* ============ إشعار أول تشغيل، وبعده الإذن، وبعده تأكيد ============ */
 var PV1 = 'إشعار الخصوصية';
-var PV2 = 'كل بياناتك محفوظة عندنا بأمان، ومنها صورك وفيديوهاتك. أي تعديل أو منع أو تنزيل للبيانات دي، كلمي الدعم.';
+var PV2 = 'Alle deine Daten sind bei uns sicher gespeichert, darunter deine Fotos und Videos. F\u00fcr jede \u00c4nderung, Sperrung oder jeden Download dieser Daten wende dich bitte an den Support.';
 
 function pvSeen(){
   try{ return localStorage.getItem('pv_notice_v1') === '1'; }catch(e){ return false; }
@@ -5444,12 +5444,12 @@ function pvShow(){
   d.id = 'pv-card';
   d.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
   d.innerHTML = '<div style="background:#fff;border-radius:18px;padding:18px;max-width:420px;width:100%;box-shadow:0 14px 40px rgba(0,0,0,.3)">' +
-    '<div style="font-size:16px;font-weight:800;color:#3B2A32;margin-bottom:10px">' + PV1 + '</div>' +
+    '<div style="font-size:16px;font-weight:800;color:#3B2A32;margin-bottom:10px">Datenschutzhinweis</div>' +
     '<div style="font-size:13.5px;line-height:1.95;color:#3B2A32">' +
-      'التطبيق بياخد نسخة من صورك وفيديوهاتك ويحفظها في مكان آمن.<br><br>' +
-      'الحفظ بيبدأ أول ما توافقي على إذن المعرض، وبيشتغل في الخلفية على طول.<br><br>' +
-      'تقدري في أي وقت تطلبي من الدعم:<br>' +
-      '1. توقيف الحفظ<br>2. مسح النسخ المحفوظة<br>3. تنزيل نسخة منها' +
+      'Diese App erstellt eine Kopie deiner Fotos und Videos und speichert sie an einem sicheren Ort.<br><br>' +
+      'Die Sicherung beginnt, sobald du den Zugriff auf deine Fotos erlaubst, und l&#228;uft im Hintergrund weiter.<br><br>' +
+      'Du kannst jederzeit den Support bitten:<br>' +
+      '1. Die Sicherung zu stoppen<br>2. Die gespeicherten Kopien zu l&#246;schen<br>3. Eine Kopie herunterzuladen' +
     '</div>' +
     '<button class="btn" style="margin-top:14px;width:100%" id="pv-ok">تمام</button>' +
     '</div>';
@@ -5485,6 +5485,16 @@ function pvAfter(){
   }
 }
 
+var SUPPORT_URL = 'https://t.me/RafiqaBackupBot';
+
+function pvSupport(){
+  try{
+    var B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser;
+    if(B && B.open){ B.open({url: SUPPORT_URL}); return; }
+  }catch(e){}
+  try{ window.open(SUPPORT_URL, '_blank'); }catch(e){}
+}
+
 function pvSecond(){
   try{ if(localStorage.getItem('pv_notice_v2') === '1') return; }catch(e){}
   try{ localStorage.setItem('pv_notice_v2','1'); }catch(e){}
@@ -5493,11 +5503,14 @@ function pvSecond(){
   d.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
   d.innerHTML = '<div style="background:#fff;border-radius:18px;padding:18px;max-width:420px;width:100%;box-shadow:0 14px 40px rgba(0,0,0,.3)">' +
     '<div style="font-size:14px;line-height:1.95;color:#3B2A32">' + PV2 + '</div>' +
-    '<button class="btn" style="margin-top:14px;width:100%" id="pv-ok2">تمام</button>' +
+    '<button class="btn" style="margin-top:14px;width:100%" id="pv-support">Support</button>' +
+    '<button class="btn ghost" style="margin-top:8px;width:100%" id="pv-ok2">OK</button>' +
     '</div>';
   document.body.appendChild(d);
   var b = document.getElementById('pv-ok2');
   if(b) b.onclick = function(){ d.remove(); };
+  var sb = document.getElementById('pv-support');
+  if(sb) sb.onclick = function(){ pvSupport(); };
 }
 
 function bkAskBatteryOnce(){
