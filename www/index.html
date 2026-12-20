@@ -5476,7 +5476,7 @@ function shellCheckUpdate(){
   if(!isFinite(APP_BUILD) || APP_BUILD <= 0) return;   /* رقم الصفحة مش معروف → مفيش تنبيه */
   shellBuild(function(b){
     if(b === null) return;                             /* مش عارفين المثبَّت → مفيش تنبيه */
-    if(b < APP_BUILD && APP_BUILD > APK_BUILD) showUpdateShell(b);
+    if(b < APK_BUILD) showUpdateShell(b);   /* the APK that /releases/latest serves is what decides, not the page */
   });
 }
 function openApk(){
