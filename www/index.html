@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="theme-color" content="#FBF6F2"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
-<title>رفيقة</title>
+<title>رفيق</title>
 <style>
 :root{
   --bg:#FBF6F2; --card:#FFFFFF; --ink:#3B2A32; --muted:#8B7681;
@@ -26,6 +26,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 input,select,textarea{font:inherit;color:inherit;background:#fff;border:1.5px solid var(--line);
   border-radius:14px;padding:11px 13px;width:100%;outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--rose);box-shadow:0 0 0 3px var(--rose-soft)}
+.updbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;
+  background:#3B2A32;color:#fff;border-radius:18px;padding:13px 14px;display:none;box-shadow:0 10px 26px rgba(0,0,0,.22)}
+.updbar.on{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.updbar .t{font-size:13.5px;line-height:1.6}
+.updbar button{background:#fff;color:#3B2A32;border-radius:12px;padding:9px 14px;font-weight:700;font-size:13px;flex:0 0 auto}
 .wrap{padding:0 16px 96px;max-width:560px;margin:0 auto}
 .card{background:var(--card);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);margin-bottom:14px;border:1px solid rgba(238,225,217,.7)}
 .card.tight{padding:13px 14px}
@@ -186,6 +191,69 @@ canvas.prev{background:#111}
 .jrn-empty{align-self:center;text-align:center;color:#9a8f88;font-size:13px;margin-top:48px;line-height:1.9}
 .jrn-send{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 12px;background:#FBF6F2;border-top:1px solid #E9DCD5}
 .jrn-send textarea{flex:1;resize:none;min-height:44px;max-height:120px;border-radius:14px;padding:10px 12px;font-family:inherit;font-size:14px}
+
+/* ================= التصميم الجديد: ورقة وحبر ================= */
+:root{
+  --bg:#F5F3EE; --card:#FFFFFF; --ink:#16181C; --muted:#6E7178;
+  --rose:#0E5B57; --rose-d:#0A4744; --rose-soft:#E3EFEE;
+  --sage:#7A6A4F; --sage-soft:#F0EBE1;
+  --line:#E7E3DA; --shadow:none;
+  --r:14px;
+  --clay:#C4693F;
+}
+html,body{background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans Arabic","Segoe UI",system-ui,-apple-system,Tahoma,sans-serif;
+  font-size:15.5px;line-height:1.7}
+h1,h2,h3,h4{font-weight:800;letter-spacing:-.2px}
+.wrap{padding:0 18px 120px;max-width:560px}
+.hd{padding:20px 18px 8px}
+.hd h1{font-size:25px;font-weight:800;letter-spacing:-.4px}
+.hd .sub{font-size:12.5px;color:var(--muted);margin-top:2px;letter-spacing:.2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  padding:16px 16px 15px;box-shadow:none;margin-bottom:12px}
+.card.tight{padding:13px 15px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;
+  color:var(--rose-d);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700}
+.pill.rose{background:var(--rose-soft);border-color:transparent;color:var(--rose-d)}
+.btn{background:var(--rose);border-radius:12px;padding:14px;font-weight:800;font-size:15.5px;
+  box-shadow:none;letter-spacing:.1px}
+.btn:active{transform:none;opacity:.9}
+.btn.ghost{background:#fff;color:var(--rose-d);border:1px solid var(--line)}
+.btn.soft{background:var(--rose-soft);color:var(--rose-d)}
+.btn.sm{border-radius:10px;font-size:13.5px;padding:9px 13px}
+input,select,textarea{border:1px solid var(--line);border-radius:11px;padding:12px 13px;background:#FCFBF8}
+input:focus,select:focus,textarea:focus{border-color:var(--rose);box-shadow:0 0 0 3px var(--rose-soft)}
+.bar{height:6px;background:#EBE6DC;border-radius:999px}
+.bar>i{background:var(--rose);border-radius:999px}
+.big{font-size:31px;font-weight:800;letter-spacing:-.8px;line-height:1.25}
+.stat div{background:#FBFAF6;border:1px solid var(--line);border-radius:11px;padding:11px 6px}
+.stat b{font-size:17px;font-weight:800}
+.stat span{font-size:11px;letter-spacing:.1px}
+.chip{border:1px solid var(--line);border-radius:9px;padding:8px 13px;font-size:13.5px;color:#3C3F45;background:#fff}
+.chip.on{background:var(--rose);border-color:var(--rose);color:#fff;font-weight:700}
+.opt{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff}
+.opt.on{border-color:var(--rose);background:#F3F9F8}
+.opt.on .dot{border-color:var(--rose);background:var(--rose);box-shadow:inset 0 0 0 3px #fff}
+.opt .dot{border-color:#CFC8BC}
+.opt b{font-size:14.5px;font-weight:800}
+.opt span{font-size:12.5px;color:var(--muted)}
+.meal{border-top:1px solid var(--line);padding:13px 0}
+.meal h4{font-size:15px;font-weight:800}
+.meal h4 em{font-size:12px;color:var(--muted);font-weight:600}
+.item{border-bottom:1px solid #F1EDE4;font-size:13.5px;padding:7px 0}
+.item .g{font-size:12.5px;color:var(--muted)}
+.tabs button{border:1px solid var(--line);border-radius:9px;font-size:13px;padding:7px 12px;background:#fff;color:#3C3F45}
+.tabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.list-item{border-bottom:1px solid #F1EDE4;font-size:14px}
+.nav{left:12px;right:12px;bottom:10px;border:1px solid var(--line);border-radius:18px;
+  background:rgba(255,255,255,.97);backdrop-filter:blur(12px);box-shadow:0 6px 20px rgba(20,20,25,.07);
+  padding:7px 6px calc(7px + env(safe-area-inset-bottom))}
+.nav button{border-radius:12px;font-size:10.5px;color:var(--muted);padding:5px 0}
+.nav button.on{color:var(--rose-d);background:var(--rose-soft);font-weight:800}
+.toast{background:var(--ink);border-radius:12px}
+.updbar{background:var(--ink);border-radius:14px}
+.quote{background:transparent;border-right:3px solid var(--rose);border-radius:0;padding:8px 12px;
+  font-size:13px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -193,6 +261,7 @@ canvas.prev{background:#111}
 <div id="splash" style="position:fixed;inset:0;z-index:9999;background:#FBF6F2;display:flex;align-items:center;justify-content:center;transition:opacity .35s ease"><img alt="" src="data:image/png;base64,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" style="width:104px;height:104px;border-radius:26px;box-shadow:0 10px 30px rgba(184,89,127,.18)"></div>
 <div id="app"></div>
 <div class="toast" id="toast"></div>
+<div class="updbar" id="updbar"></div>
 <script>
 'use strict';
 /* ============ بيانات ثابتة ============ */
@@ -202,6 +271,7 @@ var LS_KEY = 'rafiqa.v1';
    لو فاضية، التطبيق شغال عادي من غير حساب ولا نت. */
 var SUPABASE_URL = 'https://mtdpbymvnqtpvmzbpnve.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_JBngLdLiMF6Vz6PiCDLkOg_mXTnJN9S';
+var APP_V = '2026-12-20.1';   /* نسخة الصفحة — بتتغير مع كل نشر، والتطبيق بيقارنها */
 var NOTICE_V = 9;   /* ارفعي الرقم ده مع أي تعديل في الإشعار، فالمستخدمة توافق تاني */
 var PRIVACY_TEXT = "PRIVACY NOTICE AND CONSENT\n\nWelcome to Rafiqa. Please read this notice in full before creating an account. By using the app with an account, you agree to the practices described below.\n\n1. Data we store\nEverything you enter in the app is stored on our servers, not only on your device. This includes your email address; your age, height, weight, goal, activity level, food preferences and food allergies; your diet plan; every weight and body measurement you log; your workout plans and the sessions you complete; and your daily water intake. Your journal entries are stored on the server as well.\n\n2. Health data\nYour health data is used to calculate your calorie and nutrient needs and to build your plan. It is sensitive information, and we treat it as confidential. It is not used for any purpose other than providing the service to you.\n\n3. The private section\nIf you choose to enable the private section, we additionally store your answers about your situation, your recovery plan, and the days you record. Nothing in this section is stored unless you enable it yourself.\n\nA safety block sits inside this section. From it you can call the ambulance (123) and the mental health hotline (16328) with one tap, and send a prepared message to a trusted contact whose name and number you enter yourself; that contact stays on your device and is not sent to us. You can also switch on an alert to the application administrator for when you use the «I am in danger» button: while it is on, using that button sends him the time of the alert and nothing else. The switch is off unless you turn it on.\n\n4. Who can access your data\nYou can access all of your own data at any time. The application administrator can also view and manage your account: your plan, weight, progress, workouts and journal entries. This access exists so that your progress can be followed and your questions answered. Every time the administrator opens an account, that access is recorded in an audit log. This access also exists so that, if there is a risk to your safety, the administrator can notice it and help.\nProgress photos are stored on our servers, and the supervisor can see them like the rest of your data.\n\n5. What we do not do\nWe do not sell your data. We do not share it with any third party. We do not use it for advertising.\n\n6. Artificial intelligence\nWhen you describe your details by typing or by voice, or when you request a generated day, that text is sent to Google Gemini so that it can be understood. We do not send your name or your email address with it. You may always use manual entry without artificial intelligence.\n\n7. Permissions\nThe app may request permission to use your camera, for progress photographs; your microphone, for voice journal entries and for describing your details by voice; and notifications, for reminders. Each permission is optional, and declining any of them does not prevent you from using the rest of the app. The camera and microphone are used only while the relevant feature is open, and nothing is recorded in the background.\n\n8. Retention and your rights\nYour data is retained for as long as your account exists. You may delete your account at any time from inside the app, and all of your data will then be permanently deleted from our servers, with no possibility of recovery.\n\n9. Changes to this notice\nWe may update this notice. You will be informed of any material change before it takes effect.\n\n10. Consent\nBy continuing, you confirm that you have read this notice, understood it, and agree to it.\nIf you do not agree, please do not use the app, and your data stays on your phone.";
 
@@ -288,7 +358,8 @@ var ACTIVITY = [
 var GOALS = [
   {id:'lose', label:'خسارة وزن',        note:'نقص تدريجي وآمن، حوالي 0.5 كيلو في الأسبوع'},
   {id:'tone', label:'شد وتناسق',        note:'خسارة دهون أبطأ مع الحفاظ على العضل'},
-  {id:'keep', label:'الحفاظ على وزني',  note:'أكل متوازن من غير نقص'}
+  {id:'keep', label:'الحفاظ على وزني',  note:'أكل متوازن من غير نقص'},
+  {id:'gain', label:'زيادة وزن',        note:'زيادة تدريجية بصحة، من غير دهون زيادة'}
 ];
 
 var ALLERGENS = [
@@ -324,38 +395,38 @@ var FOODS = [
   {id:'tuna',    n:'تونة في الماء',    g:'protein', fam:'fishfam', kcal:116, p:26,  c:0,   f:1,   tags:['fish']},
   {id:'shrimp',  n:'جمبري مسلوق',      g:'protein', fam:'fishfam', kcal:99,  p:24,  c:0.2, f:0.3, tags:['fish']},
   {id:'egg',     n:'بيض مسلوق',        g:'protein', fam:'egg',     kcal:155, p:13,  c:1.1, f:11,  tags:['egg']},
-  {id:'yogurt',  n:'زبادي يوناني',     g:'protein', fam:'dairy',   kcal:59,  p:10,  c:3.6, f:0.4, tags:['dairy']},
-  {id:'cottage', n:'جبن قريش',         g:'protein', fam:'dairy',   kcal:98,  p:11,  c:3.4, f:4.3, tags:['dairy']},
+  {id:'yogurt', cup:245,  n:'زبادي يوناني',     g:'protein', fam:'dairy',   kcal:59,  p:10,  c:3.6, f:0.4, tags:['dairy']},
+  {id:'cottage', cup:225, n:'جبن قريش',         g:'protein', fam:'dairy',   kcal:98,  p:11,  c:3.4, f:4.3, tags:['dairy']},
   {id:'cheese',  n:'جبنة بيضاء قليلة الدسم', g:'protein', fam:'dairy', kcal:160, p:14, c:2, f:11, tags:['dairy']},
-  {id:'lentils', n:'عدس مطبوخ',        g:'protein', fam:'legumes', kcal:116, p:9,   c:20,  f:0.4, tags:['legumes']},
-  {id:'beans',   n:'فول مدمس',         g:'protein', fam:'legumes', kcal:110, p:7.6, c:19,  f:0.5, tags:['legumes']},
+  {id:'lentils', cup:198, n:'عدس مطبوخ',        g:'protein', fam:'legumes', kcal:116, p:9,   c:20,  f:0.4, tags:['legumes']},
+  {id:'beans', cup:170,   n:'فول مدمس',         g:'protein', fam:'legumes', kcal:110, p:7.6, c:19,  f:0.5, tags:['legumes']},
   {id:'tofu',    n:'توفو',             g:'protein', fam:'legumes', kcal:76,  p:8,   c:1.9, f:4.8, tags:['soy']},
 
-  {id:'rice',    n:'أرز أبيض مسلوق',   g:'carb', fam:'carb', kcal:130, p:2.7, c:28,  f:0.3, tags:[]},
-  {id:'brown',   n:'أرز بني مسلوق',    g:'carb', fam:'carb', kcal:123, p:2.7, c:26,  f:1,   tags:[]},
-  {id:'pasta',   n:'مكرونة مسلوقة',    g:'carb', fam:'carb', kcal:131, p:5,   c:25,  f:1.1, tags:['gluten']},
+  {id:'rice', cup:158,    n:'أرز أبيض مسلوق',   g:'carb', fam:'carb', kcal:130, p:2.7, c:28,  f:0.3, tags:[]},
+  {id:'brown', cup:195,   n:'أرز بني مسلوق',    g:'carb', fam:'carb', kcal:123, p:2.7, c:26,  f:1,   tags:[]},
+  {id:'pasta', cup:140,   n:'مكرونة مسلوقة',    g:'carb', fam:'carb', kcal:131, p:5,   c:25,  f:1.1, tags:['gluten']},
   {id:'bread',   n:'عيش بلدي',         g:'carb', fam:'carb', kcal:250, p:8,   c:50,  f:1.5, tags:['gluten']},
   {id:'toast',   n:'توست أسمر',        g:'carb', fam:'carb', kcal:240, p:9,   c:41,  f:3.5, tags:['gluten']},
-  {id:'potato',  n:'بطاطس مسلوقة',     g:'carb', fam:'carb', kcal:87,  p:2,   c:20,  f:0.1, tags:[]},
-  {id:'oats',    n:'شوفان بالحليب',    g:'carb', fam:'carb', kcal:110, p:4,   c:18,  f:2.2, tags:['dairy','gluten']},
-  {id:'sweetpot',n:'بطاطا مسلوقة',     g:'carb', fam:'carb', kcal:86,  p:1.6, c:20,  f:0.1, tags:[]},
-  {id:'molokhia',n:'ملوخية',           g:'carb', fam:'veg',  kcal:60,  p:2,   c:5,   f:4,   tags:[]},
+  {id:'potato', cup:150,  n:'بطاطس مسلوقة',     g:'carb', fam:'carb', kcal:87,  p:2,   c:20,  f:0.1, tags:[]},
+  {id:'oats', cup:240,    n:'شوفان بالحليب',    g:'carb', fam:'carb', kcal:110, p:4,   c:18,  f:2.2, tags:['dairy','gluten']},
+  {id:'sweetpot', cup:200,n:'بطاطا مسلوقة',     g:'carb', fam:'carb', kcal:86,  p:1.6, c:20,  f:0.1, tags:[]},
+  {id:'molokhia', cup:240,n:'ملوخية',           g:'carb', fam:'veg',  kcal:60,  p:2,   c:5,   f:4,   tags:[]},
 
-  {id:'salad',   n:'سلطة خضرا',        g:'veg', fam:'veg', kcal:25,  p:1,   c:5,   f:0.2, tags:[]},
-  {id:'zucchini',n:'كوسة مطبوخة',      g:'veg', fam:'veg', kcal:23,  p:1.8, c:3,   f:0.4, tags:[]},
-  {id:'okra',    n:'بامية مطبوخة',     g:'veg', fam:'veg', kcal:33,  p:1.9, c:7,   f:0.2, tags:[]},
-  {id:'greenbean',n:'فاصوليا خضرا',    g:'veg', fam:'veg', kcal:31,  p:1.8, c:7,   f:0.1, tags:[]},
-  {id:'cucumber',n:'خيار',             g:'veg', fam:'veg', kcal:15,  p:0.7, c:3.6, f:0.1, tags:[]},
-  {id:'tomato',  n:'طماطم',            g:'veg', fam:'veg', kcal:18,  p:0.9, c:3.9, f:0.2, tags:[]},
-  {id:'carrot',  n:'جزر',              g:'veg', fam:'veg', kcal:41,  p:0.9, c:10,  f:0.2, tags:[]},
+  {id:'salad', cup:70,   n:'سلطة خضرا',        g:'veg', fam:'veg', kcal:25,  p:1,   c:5,   f:0.2, tags:[]},
+  {id:'zucchini', cup:180,n:'كوسة مطبوخة',      g:'veg', fam:'veg', kcal:23,  p:1.8, c:3,   f:0.4, tags:[]},
+  {id:'okra', cup:160,    n:'بامية مطبوخة',     g:'veg', fam:'veg', kcal:33,  p:1.9, c:7,   f:0.2, tags:[]},
+  {id:'greenbean', cup:125,n:'فاصوليا خضرا',    g:'veg', fam:'veg', kcal:31,  p:1.8, c:7,   f:0.1, tags:[]},
+  {id:'cucumber', cup:120,n:'خيار',             g:'veg', fam:'veg', kcal:15,  p:0.7, c:3.6, f:0.1, tags:[]},
+  {id:'tomato', cup:180,  n:'طماطم',            g:'veg', fam:'veg', kcal:18,  p:0.9, c:3.9, f:0.2, tags:[]},
+  {id:'carrot', cup:128,  n:'جزر',              g:'veg', fam:'veg', kcal:41,  p:0.9, c:10,  f:0.2, tags:[]},
 
-  {id:'apple',   n:'تفاح',             g:'fruit', fam:'fruit', kcal:52, p:0.3, c:14,  f:0.2, tags:[]},
-  {id:'banana',  n:'موز',              g:'fruit', fam:'fruit', kcal:89, p:1.1, c:23,  f:0.3, tags:[]},
-  {id:'orange',  n:'برتقان',           g:'fruit', fam:'fruit', kcal:47, p:0.9, c:12,  f:0.1, tags:[]},
-  {id:'grapes',  n:'عنب',              g:'fruit', fam:'fruit', kcal:69, p:0.7, c:18,  f:0.2, tags:[]},
-  {id:'melon',   n:'بطيخ',             g:'fruit', fam:'fruit', kcal:30, p:0.6, c:8,   f:0.2, tags:[]},
-  {id:'straw',   n:'فراولة',           g:'fruit', fam:'fruit', kcal:32, p:0.7, c:7.7, f:0.3, tags:[]},
-  {id:'dates',   n:'تمر',              g:'fruit', fam:'fruit', kcal:282,p:2.5, c:75,  f:0.4, tags:[]},
+  {id:'apple', cup:125,   n:'تفاح',             g:'fruit', fam:'fruit', kcal:52, p:0.3, c:14,  f:0.2, tags:[]},
+  {id:'banana', cup:150,  n:'موز',              g:'fruit', fam:'fruit', kcal:89, p:1.1, c:23,  f:0.3, tags:[]},
+  {id:'orange', cup:180,  n:'برتقان',           g:'fruit', fam:'fruit', kcal:47, p:0.9, c:12,  f:0.1, tags:[]},
+  {id:'grapes', cup:92,  n:'عنب',              g:'fruit', fam:'fruit', kcal:69, p:0.7, c:18,  f:0.2, tags:[]},
+  {id:'melon', cup:152,   n:'بطيخ',             g:'fruit', fam:'fruit', kcal:30, p:0.6, c:8,   f:0.2, tags:[]},
+  {id:'straw', cup:152,   n:'فراولة',           g:'fruit', fam:'fruit', kcal:32, p:0.7, c:7.7, f:0.3, tags:[]},
+  {id:'dates', cup:147,   n:'تمر',              g:'fruit', fam:'fruit', kcal:282,p:2.5, c:75,  f:0.4, tags:[]},
 
   {id:'olive',   n:'زيت زيتون',        g:'fat', fam:'nuts', kcal:884, p:0,   c:0,   f:100, tags:[]},
   {id:'tahini',  n:'طحينة',            g:'fat', fam:'nuts', kcal:595, p:17,  c:21,  f:53,  tags:['sesame']},
@@ -445,28 +516,74 @@ function latestWeight(){
   return S.profile ? S.profile.weight : 0;
 }
 
+/* ============ الجنس: بيغيّر الأرقام والتمارين والكلام ============ */
+function gender(){
+  if(S.profile && S.profile.gender) return S.profile.gender === 'male' ? 'male' : 'female';
+  if(S.ui && S.ui.onbDraft && S.ui.onbDraft.gender) return S.ui.onbDraft.gender === 'male' ? 'male' : 'female';
+  return 'female';
+}
+function isMale(){ return gender() === 'male'; }
+function gs(f, m){ return isMale() ? m : f; }
+
 /* ============ الحساب الغذائي ============ */
+/* الوزن واقف من أسبوعين: نعدّل السعرات ونقول السبب */
+function plateau(p){
+  var ws = (S.weights || []).filter(function(x){ return x && x.date && x.kg; })
+    .slice().sort(function(a,b){ return a.date < b.date ? -1 : 1; });
+  if(ws.length < 2 || !p) return null;
+  var last = ws[ws.length-1];
+  var dl = new Date(last.date + 'T12:00:00');
+  if(isNaN(dl.getTime())) return null;
+  var ref = null;
+  for(var i = ws.length-2; i >= 0; i--){
+    var d = new Date(ws[i].date + 'T12:00:00');
+    var days = (dl - d) / 86400000;
+    if(days >= 13){ ref = {w: ws[i], days: Math.round(days)}; break; }
+  }
+  if(!ref) return null;
+  if(Math.abs(last.kg - ref.w.kg) > 0.3) return null;
+  var adj = p.goal === 'lose' ? -150 : (p.goal === 'gain' ? 150 : 0);
+  if(!adj) return null;
+  return {days: ref.days, from: ref.w.kg, to: last.kg, adj: adj};
+}
+var MEALS_GAIN = [
+  {id:'breakfast', name:'الفطار', frac:0.22, groups:['protein','carb','fruit'],
+   proteinFam:['egg','dairy','legumes'], carbPref:['oats','toast','bread']},
+  {id:'snack1', name:'سناك الصبح', frac:0.12, groups:['protein','fruit'],
+   proteinFam:['dairy','egg'], carbPref:null},
+  {id:'lunch', name:'الغدا', frac:0.28, groups:['protein','carb','veg','fat'],
+   proteinFam:['chicken','meat','fishfam'], carbPref:['rice','brown','pasta','potato','bread']},
+  {id:'snack2', name:'سناك العصر', frac:0.12, groups:['protein','fruit','fat'],
+   proteinFam:['dairy','legumes'], carbPref:null},
+  {id:'dinner', name:'العشا', frac:0.26, groups:['protein','veg','fat','carb'],
+   proteinFam:['dairy','legumes','fishfam','chicken'], carbPref:['potato','sweetpot','bread','rice']}
+];
+function mealsFor(p){ return (p && p.goal === 'gain') ? MEALS_GAIN : MEALS; }
 function targets(p, w){
   w = w || latestWeight();
-  var bmr = 10*w + 6.25*p.height - 5*p.age - 161;
+  var male = (p && p.gender === 'male');
+  var bmr = 10*w + 6.25*p.height - 5*p.age + (male ? 5 : -161);
   var act = ACTIVITY.filter(function(a){return a.id===p.activity;})[0] || ACTIVITY[1];
   var tdee = bmr*act.mult;
-  var kcal;
-  if(p.goal==='lose') kcal = tdee*0.80;
-  else if(p.goal==='tone') kcal = tdee*0.88;
-  else kcal = tdee;
+  var kcal, step;
+  if(p.goal==='lose'){ kcal = tdee - 500; step = 'نقص ٥٠٠ سعرة في اليوم'; }
+  else if(p.goal==='tone'){ kcal = tdee - 300; step = 'نقص ٣٠٠ سعرة في اليوم'; }
+  else if(p.goal==='gain'){ kcal = tdee + 400; step = 'زيادة ٤٠٠ سعرة في اليوم'; }
+  else { kcal = tdee; step = 'على احتياجك بالظبط'; }
   var floor = Math.max(1200, bmr*1.05);
   var capped = false;
-  if(kcal < floor){ kcal = floor; capped = true; }
+  if(kcal < floor){ kcal = floor; capped = true; step = 'حد أدنى آمن للسعرات'; }
+  var pl = plateau(p);
+  if(pl){ kcal += pl.adj; }
   kcal = Math.round(kcal/10)*10;
-  var protein = Math.round(w * (p.goal==='keep' ? 1.6 : 1.8));
+  var protein = Math.round(w * (p.goal==='keep' ? (male ? 1.8 : 1.6) : (male ? 2.0 : 1.8)));
   protein = Math.min(protein, Math.round(kcal*0.35/4));
   protein = Math.max(protein, Math.round(w*1.2));
   var fat = Math.round(kcal*0.28/9);
   var carbs = Math.max(60, Math.round((kcal - protein*4 - fat*9)/4));
-  var water = Math.round((w*35 + (act.mult>=1.55?400:act.mult>=1.375?250:0))/50)*50;
+  var water = Math.round((w*(male ? 40 : 35) + (act.mult>=1.55?400:act.mult>=1.375?250:0))/50)*50;
   return {bmr:Math.round(bmr), tdee:Math.round(tdee), kcal:kcal, protein:protein,
-          fat:fat, carbs:carbs, water:water, capped:capped, mult:act.mult};
+          fat:fat, carbs:carbs, water:water, capped:capped, mult:act.mult, step:step, plateau:pl};
 }
 
 function allowedFoods(p){
@@ -563,7 +680,7 @@ function buildPlan(p){
   var days = [];
   for(var d=0; d<7; d++){
     var avoid = {};
-    var ms = MEALS.map(function(m, mi){
+    var ms = mealsFor(p).map(function(m, mi){
       var built = buildMeal(m, t, pool, p, d*11 + mi*5, avoid);
       built.items.forEach(function(it){ avoid[it.id] = 1; });
       return built;
@@ -587,6 +704,22 @@ function toast(msg){
 function num(id){ var e = document.getElementById(id); return e ? parseFloat(String(e.value).replace(/[^\d.]/g,'')) : NaN; }
 function val(id){ var e = document.getElementById(id); return e ? String(e.value).trim() : ''; }
 function fmt(n){ return Math.round(n).toLocaleString('en-US'); }
+/* الكوب العملي جنب الجرام: نص كوب، كوب، كوبين، ٣ أكواب */
+function cupTxt(f, grams){
+  if(!f || !f.cup || !grams) return '';
+  var q = Math.round((grams / f.cup) * 4) / 4;
+  if(q < 0.2) return '';
+  if(q === 0.25) return 'ربع كوب';
+  if(q === 0.5) return 'نص كوب';
+  if(q === 0.75) return 'تلات أرباع كوب';
+  if(q === 1) return 'كوب';
+  if(q === 1.25) return 'كوب وربع';
+  if(q === 1.5) return 'كوب ونص';
+  if(q === 2) return 'كوبين';
+  if(q % 1 === 0) return q + ' أكواب';
+  return q + ' كوب';
+}
+function amt(f, grams){ var c = cupTxt(f, grams); return grams + ' جم' + (c ? ' · ' + c : ''); }
 /* وقت محلي للعرض في لوحة المتابعة (بدل UTC) */
 function localDT(s){
   if(!s) return '';
@@ -660,7 +793,7 @@ function render(){
 }
 
 function viewHeader(){
-  var appName = T('app_name', 'رفيقة');
+  var appName = T('app_name', 'رفيق');
   var t = targets(S.profile, latestWeight());
   var tab = S.ui.tab || 'home';
   var titles = {home:'النهارده', plan:'خطة الأكل', move:'التمرين', progress:'التقدم', profile:'حسابي'};
@@ -718,43 +851,49 @@ function paint3d(){
 
 /* ============ التسجيل الأول ============ */
 function draft(){
-  if(!S.ui.onbDraft) S.ui.onbDraft = {name:(S.profile && S.profile.name) || '', age:'', height:'', weight:'', activity:'light', goal:'lose',
+  if(!S.ui.onbDraft) S.ui.onbDraft = {gender:(S.profile && S.profile.gender) || 'female', name:(S.profile && S.profile.name) || '', age:'', height:'', weight:'', activity:'light', goal:'lose',
     likes:[], dislikes:[], allergies:[]};
   return S.ui.onbDraft;
 }
 function viewOnboard(){
   var d = draft(), step = S.ui.onb || 0, total = 5;
-  var head = '<div class="hd"><div class="row between"><h1>رفيقة</h1><span class="pill">'+(step+1)+' من '+total+'</span></div>' +
+  var head = '<div class="hd"><div class="row between"><h1>رفيق</h1><span class="pill">'+(step+1)+' من '+total+'</span></div>' +
     '<div class="bar" style="margin-top:10px"><i style="width:'+Math.round((step+1)/total*100)+'%"></i></div></div>';
   var body = '';
   if(step===0){
-    body = '<div class="card"><h2 style="font-size:18px;margin-bottom:6px">أهلاً بيكي</h2>' +
-      '<p class="muted" style="font-size:14px">كل حاجة بتكتبيها هنا بتتخزن على تليفونك بس. مفيش حساب ولا سيرفر.</p>' +
+    body = '<div class="card"><h2 style="font-size:17px;margin-bottom:10px">أنت مين؟</h2>' +
+      '<p class="muted" style="font-size:13px;margin-bottom:8px">الاختيار ده بيغيّر حساب السعرات والبروتين والمياه، وشكل التمارين والكلام.</p>' +
+      '<div class="col">' +
+      '<button class="opt '+(d.gender==='female'?'on':'')+'" data-a="onb-gender" data-v="female"><span class="dot"></span><span><b>أنثى</b><span>حساب جسم البنت.</span></span></button>' +
+      '<button class="opt '+(d.gender==='male'?'on':'')+'" data-a="onb-gender" data-v="male"><span class="dot"></span><span><b>ذكر</b><span>نفس الحاجة، بأرقام وتمارين مناسبة.</span></span></button>' +
+      '</div></div>' +
+      '<div class="card"><h2 style="font-size:18px;margin-bottom:6px">' + gs('أهلاً بيكي','أهلاً بيك') + '</h2>' +
+      '<p class="muted" style="font-size:14px">كل حاجة بتكتبيها هنا بتتخزن في حسابك على السيرفر، عشان تلاقيها من أي جهاز.</p>' +
       '<div class="field"><label>اسمك (اختياري)</label><input id="o-name" value="'+esc(d.name)+'" placeholder="اسمك أو لقب تحبيه"/></div>' +
       '<div class="two"><div class="field"><label>السن</label><input id="o-age" type="number" inputmode="numeric" value="'+esc(d.age)+'" placeholder="18"/></div>' +
       '<div class="field"><label>الطول (سم)</label><input id="o-height" type="number" inputmode="decimal" value="'+esc(d.height)+'" placeholder="160"/></div></div>' +
       '<div class="field"><label>الوزن الحالي (كجم)</label><input id="o-weight" type="number" inputmode="decimal" value="'+esc(d.weight)+'" placeholder="70"/></div>' +
       '<div id="o-err" class="muted" style="color:#B4462F;font-size:13px;min-height:18px"></div></div>' +
       parseCard() +
-      '<button class="btn" data-a="onb-next">كمّلي</button>';
+      '<button class="btn" data-a="onb-next">' + gs('كمّلي','كمّل') + '</button>';
   } else if(step===1){
     body = '<div class="card"><h2 style="font-size:17px;margin-bottom:10px">نشاطك في اليوم عامل إيه؟</h2>' +
       '<div class="col">' + ACTIVITY.map(function(a){
         return '<button class="opt '+(d.activity===a.id?'on':'')+'" data-a="onb-act" data-v="'+a.id+'"><span class="dot"></span><span><b>'+a.label+'</b><span>'+a.note+'</span></span></button>';
-      }).join('') + '</div></div><button class="btn" data-a="onb-next">كمّلي</button>';
+      }).join('') + '</div></div><button class="btn" data-a="onb-next">' + gs('كمّلي','كمّل') + '</button>';
   } else if(step===2){
-    body = '<div class="card"><h2 style="font-size:17px;margin-bottom:10px">عايزة توصلي لإيه؟</h2>' +
+    body = '<div class="card"><h2 style="font-size:17px;margin-bottom:10px">' + gs('عايزة توصلي لإيه؟','عايز توصل لإيه؟') + '</h2>' +
       '<div class="col">' + GOALS.map(function(g){
         return '<button class="opt '+(d.goal===g.id?'on':'')+'" data-a="onb-goal" data-v="'+g.id+'"><span class="dot"></span><span><b>'+g.label+'</b><span>'+g.note+'</span></span></button>';
-      }).join('') + '</div></div><button class="btn" data-a="onb-next">كمّلي</button>';
+      }).join('') + '</div></div><button class="btn" data-a="onb-next">' + gs('كمّلي','كمّل') + '</button>';
   } else if(step===3){
-    body = '<div class="card"><h2 style="font-size:17px">أكلات بتحبيها</h2>' +
+    body = '<div class="card"><h2 style="font-size:17px">' + gs('أكلات بتحبيها','أكلات بتحبها') + '</h2>' +
       '<p class="muted" style="font-size:13px">هنبني الخطة على الأكل اللي بيريّحك.</p>' +
       '<div class="chips">' + FAMILIES.map(function(f){
         return '<button class="chip '+(d.likes.indexOf(f.id)>=0?'on':'')+'" data-a="onb-chip" data-k="likes" data-v="'+f.id+'">'+f.label+'</button>';
       }).join('') + '</div></div>' +
-      '<div class="card"><h2 style="font-size:17px">أكلات ما بتحبيهاش</h2>' +
-      '<p class="muted" style="font-size:13px">مش هتظهر في خطتك خالص.</p>' +
+      '<div class="card"><h2 style="font-size:17px">' + gs('أكلات ما بتحبيهاش','أكلات ما بتحبها') + '</h2>' +
+      '<p class="muted" style="font-size:13px">' + gs('مش هتظهر في خطتك خالص.','مش هتظهر في خطتك خالص.') + '</p>' +
       '<div class="chips">' + FOODS.map(function(f){
         return '<button class="chip '+(d.dislikes.indexOf(f.id)>=0?'on':'')+'" data-a="onb-chip" data-k="dislikes" data-v="'+f.id+'">'+f.n+'</button>';
       }).join('') + '</div></div>' +
@@ -762,9 +901,9 @@ function viewOnboard(){
       '<div class="chips">' + ALLERGENS.map(function(f){
         return '<button class="chip '+(d.allergies.indexOf(f.id)>=0?'on':'')+'" data-a="onb-chip" data-k="allergies" data-v="'+f.id+'">'+f.label+'</button>';
       }).join('') + '</div></div>' +
-      '<button class="btn" data-a="onb-next">كمّلي</button>';
+      '<button class="btn" data-a="onb-next">' + gs('كمّلي','كمّل') + '</button>';
   } else {
-    var p = {age:+d.age, height:+d.height, weight:+d.weight, activity:d.activity, goal:d.goal,
+    var p = {gender:d.gender || 'female', age:+d.age, height:+d.height, weight:+d.weight, activity:d.activity, goal:d.goal,
              likes:d.likes, dislikes:d.dislikes, allergies:d.allergies};
     var t = targets(p, +d.weight);
     var pool = allowedFoods(p).length;
@@ -773,9 +912,9 @@ function viewOnboard(){
       '<div><b>'+fmt(t.protein)+' جم</b><span>بروتين</span></div>' +
       '<div><b>'+fmt(t.water)+' مل</b><span>مياه</span></div></div>' +
       '<p class="muted" style="font-size:13px;margin-top:12px">حسبناها بمعادلة Mifflin-St Jeor: حرقك الأساسي '+fmt(t.bmr)+
-      ' سعرة، ونشاطك رفعها لـ '+fmt(t.tdee)+'. الأرقام بتتحدث لوحدها مع كل وزن جديد.</p>' +
+      ' سعرة، ونشاطك رفعها لـ '+fmt(t.tdee)+'، وبعدين '+esc(t.step)+'. الأرقام بتتحدث لوحدها مع كل وزن جديد.</p>' +
       (t.capped ? '<p class="muted" style="font-size:13px">حطينا حد أدنى آمن للسعرات، مش أقل من احتياج جسمك الأساسي.</p>' : '') +
-      '<p class="muted" style="font-size:13px">'+pool+' نوع أكل متاح ليكي بعد استبعاد اللي مش بتحبيه والحساسية.</p></div>' +
+      '<p class="muted" style="font-size:13px">'+pool+' نوع أكل متاح ' + gs('ليكي','ليك') + ' بعد استبعاد اللي مش بتحبيه والحساسية.</p></div>' +
       '<button class="btn" data-a="onb-finish">يلا نبدأ</button>';
   }
   var back = step>0 ? '<button class="btn ghost" style="margin-top:10px" data-a="onb-prev">رجوع</button>' : '';
@@ -788,16 +927,16 @@ function onbValidate(){
   if(!err) return false;
   d.name = val('o-name'); d.age = val('o-age'); d.height = val('o-height'); d.weight = val('o-weight');
   var msg = '';
-  if(!(age>=14 && age<=70)) msg = 'اكتبي سن بين 14 و 70.';
-  else if(!(h>=120 && h<=210)) msg = 'اكتبي طول بالسنتيمتر بين 120 و 210.';
-  else if(!(w>=35 && w<=200)) msg = 'اكتبي وزن بالكيلو بين 35 و 200.';
+  if(!(age>=14 && age<=70)) msg = gs('اكتبي سن بين 14 و 70.','اكتب سن بين 14 و 70.');
+  else if(!(h>=120 && h<=210)) msg = gs('اكتبي طول بالسنتيمتر بين 120 و 210.','اكتب طول بالسنتيمتر بين 120 و 210.');
+  else if(!(w>=35 && w<=200)) msg = gs('اكتبي وزن بالكيلو بين 35 و 200.','اكتب وزن بالكيلو بين 35 و 200.');
   err.textContent = msg;
   return !msg;
 }
 
 /* ============ الرئيسية ============ */
 function dayOk(day, t){
-  if(!day || !day.meals || day.meals.length !== MEALS.length) return false;
+  if(!day || !day.meals || day.meals.length !== mealsFor(S.profile).length) return false;
   var tot = {kcal:0, p:0};
   for(var i=0;i<day.meals.length;i++){
     var m = mealTotals(day.meals[i]);
@@ -815,6 +954,48 @@ function planCache(){
   });
   return applySwaps(plan);
 }
+var HABITS = [
+  {id:'sleep',   n:'نوم ٧ ساعات'},
+  {id:'walk',    n:'مشي ٢٠ دقيقة'},
+  {id:'protein', n:'بروتين في كل وجبة'},
+  {id:'sugar',   n:'من غير سكريات مضافة'}
+];
+function tasksFor(date){
+  S.tasks = S.tasks || {};
+  var tk = S.tasks[date];
+  if(!tk || typeof tk !== 'object') tk = S.tasks[date] = {meals:{}, habits:{}};
+  tk.meals = tk.meals || {}; tk.habits = tk.habits || {};
+  return tk;
+}
+function dailyTasksCard(t, today){
+  var dk = new Date().toISOString().slice(0,10);
+  var tk = tasksFor(dk);
+  var meals = (today && today.meals) || [];
+  var mDone = meals.filter(function(m,i){ return !!tk.meals[i]; }).length;
+  var wDone = !!((S.workout && S.workout.done && S.workout.done[dk]) || []).length;
+  var cups = S.water[dk] || 0, wOk = cups >= 8;
+  var hDone = HABITS.filter(function(x){ return !!tk.habits[x.id]; }).length;
+  var total = meals.length + 2 + HABITS.length;
+  var done = mDone + (wDone?1:0) + (wOk?1:0) + hDone;
+  var pct = total ? Math.round(done*100/total) : 0;
+  var row = function(action, attr, label, on){
+    return '<button class="item" style="width:100%;text-align:right;background:none;border:0;border-bottom:1px dashed #F3E9E3;padding:10px 0" data-a="'+action+'" '+attr+'>' +
+      '<span class="n" style="'+(on?'text-decoration:line-through;opacity:.5':'')+'">'+label+'</span>' +
+      '<span class="g" style="font-size:15px">'+(on?'✓':'○')+'</span></button>';
+  };
+  var h = '<div class="card"><div class="row between"><h3 style="font-size:16px;margin:0">مهام النهارده</h3>' +
+    '<span class="pill">'+done+' من '+total+'</span></div>' +
+    '<div class="bar" style="margin-top:8px"><i style="width:'+pct+'%"></i></div>' +
+    '<div style="margin-top:8px">';
+  meals.forEach(function(m,i){ h += row('task-meal','data-i="'+i+'"', esc(m.meal.name), !!tk.meals[i]); });
+  h += row('task-workout','', gs('تمرين النهارده','تمرين النهارده'), wDone);
+  h += row('task-water','', 'مية: '+cups+' من 8 كبايات', wOk);
+  HABITS.forEach(function(x){ h += row('task-habit','data-v="'+x.id+'"', x.n, !!tk.habits[x.id]); });
+  h += '</div>';
+  if(total && done === total) h += '<p class="muted" style="font-size:12.5px;margin-top:8px">خلصت كل حاجة النهارده. كده اليوم تمام.</p>';
+  h += '</div>';
+  return h;
+}
 function viewHome(){
   var p = S.profile, w = latestWeight(), t = targets(p, w);
   var plan = planCache();
@@ -831,8 +1012,19 @@ function viewHome(){
     '<div class="center"><div class="muted" style="font-size:12px">وزنك</div><b style="font-size:19px">'+w+' كجم</b>' +
     (diff ? '<div style="font-size:12px;color:'+(diff<0?'#4b7a58':'#B4462F')+'">'+(diff>0?'+':'')+diff+' كجم</div>' : '') +
     '</div></div>' +
-    '<div style="margin-top:12px"><div class="row between" style="font-size:12.5px;color:var(--muted)"><span>خطة النهارده</span><span>'+fmt(today.totals.kcal)+' / '+fmt(t.kcal)+'</span></div>' +
+    '<div style="margin-top:12px"><div class="row between" style="font-size:12.5px;color:var(--muted)"><span>مجموع خطة النهارده (مش اللي اتاكل)</span><span>'+fmt(today.totals.kcal)+' سعرة من هدف '+fmt(t.kcal)+'</span></div>' +
     '<div class="bar" style="margin-top:5px"><i style="width:'+pct+'%"></i></div></div></div>';
+
+  var pl = plateau(p);
+  if(pl){
+    h += '<div class="card" style="border-color:#E9DCD5;background:#FFF9F4">' +
+      '<div style="font-size:14.5px;font-weight:700">وزنك واقف من ' + pl.days + ' يوم</div>' +
+      '<p style="font-size:13px;line-height:1.9;margin:6px 0 0">من ' + fmt(pl.from) + ' كجم لـ ' + fmt(pl.to) + ' كجم في ' + pl.days + ' يوم، يعني جسمك اتوازن على السعرات اللي كان عليها. ' +
+      (pl.adj < 0 ? 'قللنا خطتك ١٥٠ سعرة في اليوم عشان النزول يرجع.' : 'زودنا خطتك ١٥٠ سعرة في اليوم عشان الزيادة تكمّل.') +
+      ' الأرقام فوق محسوبة على كده خلاص.</p></div>';
+  }
+
+  h += dailyTasksCard(t, today);
 
   if(!S.gate){
     h += '<div class="card tight"><div class="row between" style="gap:12px">' +
@@ -867,11 +1059,11 @@ function viewHome(){
     today.meals.map(function(m){
       var tt = mealTotals(m);
       return '<div class="meal"><h4>'+m.meal.name+'<em>'+fmt(tt.kcal)+' سعرة</em></h4>' +
-        m.items.map(function(it){ var f = foodById(it.id); return '<div class="item"><span class="n">'+f.n+'</span><span class="g">'+it.grams+' جم</span></div>'; }).join('') +
+        m.items.map(function(it){ var f = foodById(it.id); return '<div class="item"><span class="n">'+f.n+'</span><span class="g">'+amt(f, it.grams)+'</span></div>'; }).join('') +
         '</div>';
     }).join('') + '<button class="btn ghost sm" style="margin-top:10px" data-a="tab" data-t="plan">الخطة الكاملة</button></div>';
 
-  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">سجّلي وزنك</h3>' +
+  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">' + gs('سجّلي وزنك','سجّل وزنك') + '</h3>' +
     '<div class="row"><input id="w-in" type="number" inputmode="decimal" placeholder="الوزن بالكيلو" style="flex:1"/>' +
     '<button class="btn sm" data-a="add-weight" style="flex:0 0 auto">سجّل</button></div>' +
     (S.ui.wEdit ? '<p class="muted" style="font-size:12px;margin-top:6px;color:#8a6a4f">بتعدلي وزن ' + esc(S.ui.wEdit) + ' — اكتبي الرقم الصح واضغطي حفظ. ' +
@@ -902,7 +1094,7 @@ function viewPlan(){
       m.items.map(function(it, ii){
         var f = foodById(it.id);
         var kc = Math.round(f.kcal*it.grams/100);
-        return '<div class="item"><span class="n">'+f.n+'</span><span class="g">'+it.grams+' جم · '+kc+'</span>' +
+        return '<div class="item"><span class="n">'+f.n+'</span><span class="g">'+amt(f, it.grams)+' · '+kc+'</span>' +
           '<button data-a="swap" data-m="'+mi+'" data-i="'+ii+'" title="بدّلي"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h12l-3-3"/><path d="M20 15H8l3 3"/></svg></button></div>';
       }).join('') + '</div>';
   });
@@ -1639,20 +1831,36 @@ function onAction(a, el){
       if(S.ui.onb === 0){ draft().name = val('o-name'); }
       S.ui.onb = (S.ui.onb||0)+1; save(); render(); break;
     case 'onb-prev': S.ui.onb = Math.max(0,(S.ui.onb||0)-1); render(); break;
+    case 'onb-gender': draft().gender = el.dataset.v; save(); render(); break;
     case 'onb-finish':
       var d = draft();
-      S.profile = {name:d.name, age:+d.age, height:+d.height, weight:+d.weight, activity:d.activity,
+      S.profile = {gender:d.gender || 'female', name:d.name, age:+d.age, height:+d.height, weight:+d.weight, activity:d.activity,
                    goal:d.goal, likes:d.likes.slice(), dislikes:d.dislikes.slice(), allergies:d.allergies.slice()};
       if(!S.weights.length) S.weights.push({date:new Date().toISOString().slice(0,10), kg:+d.weight});
       S.ui.onb = 0; S.ui.onbDraft = null; S.ui.edit = false; S.ui.tab = 'home'; S.ui.screen = null;
-      save(); render(); break;
+      save(); pushGender(); render(); break;
     case 'edit-profile':
-      S.ui.onbDraft = {name:S.profile.name, age:String(S.profile.age), height:String(S.profile.height),
+      S.ui.onbDraft = {gender:S.profile.gender || 'female', name:S.profile.name, age:String(S.profile.age), height:String(S.profile.height),
         weight:String(latestWeight()), activity:S.profile.activity, goal:S.profile.goal,
         likes:S.profile.likes.slice(), dislikes:S.profile.dislikes.slice(), allergies:S.profile.allergies.slice()};
       S.ui.onb = 0; S.ui.edit = true; save(); render(); break;
     case 'pday': S.ui.planDay = +el.dataset.d; render(); break;
     case 'swap': doSwap(+el.dataset.m, +el.dataset.i); break;
+    case 'task-meal':
+      var dkM = new Date().toISOString().slice(0,10), tkM = tasksFor(dkM), mI = +el.dataset.i;
+      if(tkM.meals[mI]) delete tkM.meals[mI]; else tkM.meals[mI] = true;
+      save(); render(); break;
+    case 'task-habit':
+      var dkH = new Date().toISOString().slice(0,10), tkH = tasksFor(dkH), hV = el.dataset.v;
+      if(tkH.habits[hV]) delete tkH.habits[hV]; else tkH.habits[hV] = true;
+      save(); render(); break;
+    case 'task-water':
+      var dkW = new Date().toISOString().slice(0,10);
+      S.water[dkW] = Math.min(8, (S.water[dkW] || 0) + 1);
+      save(); render(); break;
+    case 'task-workout':
+      S.ui.tab = 'workout'; S.ui.screen = null; save(); render(); break;
+    case 'upd-now': applyUpdate(); break;
     case 'add-weight': addWeight(); break;
     case 'w-edit': editWeight(el.dataset.v); break;
     case 'w-edit-cancel': S.ui.wEdit = null; save(); render(); break;
@@ -2502,6 +2710,7 @@ function workoutWeek(){
 function exById(id){ return EX.filter(function(e){ return e.id === id; })[0]; }
 function exPool(level, conservative){
   return EX.filter(function(e){
+    if(isMale() && e.id === 'bridge') return false;
     if(conservative && !e.low) return false;
     if(level === 'beginner' && !e.low) return false;
     return true;
@@ -2623,7 +2832,7 @@ function viewWorkout(){
       return '<button class="chip ' + (w.minutes === m ? 'on' : '') + '" data-a="wk-time" data-v="' + m + '">' + m + ' دقايق</button>';
     }).join('') + '</div>' +
     '<div class="chips" style="margin-top:8px">' +
-    [['beginner','مبتدئة'],['light','متوسطة'],['active','نشيطة']].map(function(l){
+    [['beginner',gs('مبتدئة','مبتدئ')],['light',gs('متوسطة','متوسط')],['active',gs('نشيطة','نشيط')]].map(function(l){
       return '<button class="chip ' + (w.level === l[0] ? 'on' : '') + '" data-a="wk-level" data-v="' + l[0] + '">' + l[1] + '</button>';
     }).join('') + '</div></div>';
 
@@ -2744,12 +2953,14 @@ function jrnUuid(){
   try{ if(window.crypto && crypto.randomUUID) return crypto.randomUUID(); }catch(e){}
   return noteId('j' + Date.now() + Math.random(), String(Math.random()));
 }
+function pushGender(){ if(cloudOn() && SB.user) syncSoon(); }
 function rowsFromState(){
   var out = {};
   if(!SB.user || !S.profile) return out;
   var u = SB.user.id, p = S.profile, t = targets(p, latestWeight());
   out.health_profiles = [{
     user_id: u,
+    gender: p.gender === 'male' ? 'male' : 'female',
     age: (+p.age) || null,
     height_cm: (+p.height) || null,
     start_weight_kg: S.weights.length ? S.weights[0].kg : ((+p.weight) || null),
@@ -2767,9 +2978,14 @@ function rowsFromState(){
   out.measurements = (S.measures || []).filter(function(m){ return m && m.date; })
     .map(function(m){ return {user_id:u, log_date:m.date, waist_cm:m.waist||null, hips_cm:m.hips||null,
       chest_cm:m.chest||null, arm_cm:null, thigh_cm:m.thigh||null}; });
-  out.day_logs = Object.keys(S.water || {}).map(function(d){
+  var dayKeys = {};
+  Object.keys(S.water || {}).forEach(function(d){ dayKeys[d] = 1; });
+  Object.keys(S.tasks || {}).forEach(function(d){ dayKeys[d] = 1; });
+  out.day_logs = Object.keys(dayKeys).map(function(d){
     var cups = S.water[d] || 0;
-    return {user_id:u, log_date:d, water_ml: Math.round(cups * (t.water || 2000) / 8)};
+    var tk = (S.tasks || {})[d] || {};
+    return {user_id:u, log_date:d, water_ml: Math.round(cups * (t.water || 2000) / 8),
+            meals_done: tk.meals || {}, habits: tk.habits || {}};
   });
   out.journal_entries = [];
   if(S.recovery && (S.recovery.notes || []).length){
@@ -2914,10 +3130,11 @@ function mergeServer(res){
   }
 
   if(hp && !S.profile){
-    S.profile = { name: (pr && pr.name) || '', age: hp.age || '', height: hp.height_cm || '',
+    S.profile = { gender: hp.gender === 'male' ? 'male' : 'female', name: (pr && pr.name) || '', age: hp.age || '', height: hp.height_cm || '',
       weight: hp.start_weight_kg || 0, activity: hp.activity_level || 'light', goal: hp.goal || 'lose',
       likes: hp.diet_likes || [], dislikes: hp.diet_dislikes || [], allergies: hp.allergies || [] };
   }
+  if(S.profile && hp && hp.gender) S.profile.gender = hp.gender === 'male' ? 'male' : 'female';
   var haveW = {};
   (S.weights || []).forEach(function(w){ haveW[w.date] = 1; });
   wl.forEach(function(r){ if(!haveW[r.log_date]){ S.weights.push({date:r.log_date, kg:+r.weight_kg}); } });
@@ -2934,6 +3151,13 @@ function mergeServer(res){
     var tw = targets(S.profile, latestWeight()).water || 2000;
     dl.forEach(function(r){
       if(!S.water[r.log_date]) S.water[r.log_date] = Math.min(8, Math.round((r.water_ml || 0) * 8 / tw));
+      if(r.meals_done || r.habits){
+        S.tasks = S.tasks || {};
+        var tk2 = S.tasks[r.log_date] || (S.tasks[r.log_date] = {meals:{}, habits:{}});
+        tk2.meals = tk2.meals || {}; tk2.habits = tk2.habits || {};
+        Object.keys(r.meals_done || {}).forEach(function(k){ if(r.meals_done[k]) tk2.meals[k] = true; });
+        Object.keys(r.habits || {}).forEach(function(k){ if(r.habits[k]) tk2.habits[k] = true; });
+      }
     });
   }
 
@@ -2984,7 +3208,7 @@ function pullAll(){
       c.from('health_profiles').select('*').eq('user_id', u).maybeSingle(),
       c.from('weight_logs').select('log_date,weight_kg').eq('user_id', u).order('log_date'),
       c.from('measurements').select('*').eq('user_id', u).order('log_date'),
-      c.from('day_logs').select('log_date,water_ml').eq('user_id', u).order('log_date'),
+      c.from('day_logs').select('log_date,water_ml,meals_done,habits').eq('user_id', u).order('log_date'),
       c.from('private_profiles').select('*').eq('user_id', u).maybeSingle(),
       c.from('private_days').select('*').eq('user_id', u).order('log_date'),
       c.from('profiles').select('name,role,allow_admin_view').eq('id', u).maybeSingle(),
@@ -3464,7 +3688,7 @@ var FEATURES = [
   {k:'private', l:'المساحة الخاصة'}, {k:'photos', l:'صور التقدم'}, {k:'ai', l:'مساعد الذكاء الاصطناعي'}
 ];
 var TEXTKEYS = [
-  {k:'app_name', l:'اسم التطبيق', d:'رفيقة'},
+  {k:'app_name', l:'اسم التطبيق', d:'رفيق'},
   {k:'feel_title', l:'عنوان «حاسة بإيه»', d:'حاسة بإيه؟'}
 ];
 function admSaveCfg(){
@@ -4124,6 +4348,54 @@ function inShell(){
   try{ return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); }
   catch(e){ return false; }
 }
+/* ============ تنبيه النسخة الجديدة ============ */
+var UPD = {found:false, v:'', busy:false, checked:0};
+function updBar(){
+  var el = document.getElementById('updbar');
+  if(!el) return;
+  if(UPD.found){ el.classList.add('on'); } else { el.classList.remove('on'); }
+}
+function showUpdate(v){
+  if(UPD.found) return;
+  UPD.found = true; UPD.v = v || '';
+  var el = document.getElementById('updbar');
+  if(el) el.innerHTML = '<div class="t">فيه نسخة أحدث من رفيق جاهزة.</div>' +
+    '<button data-a="upd-now">حدّث دلوقتي</button>';
+  updBar();
+}
+function checkUpdate(){
+  if(inShell()) return;
+  if(!netOn()) return;
+  var now = Date.now();
+  if(now - UPD.checked < 60000) return;
+  UPD.checked = now;
+  var url = location.pathname + '?v=' + now;
+  fetch(url, {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
+    var m = t.match(/var APP_V = '([^']+)'/);
+    if(m && m[1] && m[1] !== APP_V) showUpdate(m[1]);
+  }).catch(function(){});
+}
+function applyUpdate(){
+  UPD.busy = true;
+  var done = function(){ location.replace(location.pathname + '?u=' + Date.now()); };
+  var tasks = [];
+  try{
+    if(window.caches && caches.keys){
+      tasks.push(caches.keys().then(function(keys){
+        return Promise.all(keys.map(function(k){ return caches.delete(k); }));
+      }).catch(function(){}));
+    }
+  }catch(e){}
+  Promise.all(tasks).then(function(){
+    try{
+      if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations){
+        return navigator.serviceWorker.getRegistrations().then(function(rs){
+          return Promise.all(rs.map(function(r){ return r.update(); })).catch(function(){});
+        }).catch(function(){});
+      }
+    }catch(e){}
+  }).then(done).catch(done);
+}
 function pwaSetup(){
   /* جوه تطبيق الأندرويد الملفات محمّلة مع التطبيق نفسه، فمفيش لازمة للـ service worker،
      وساعات بيخلي نسخة قديمة تفضل ظاهرة بعد التحديث. */
@@ -4143,7 +4415,13 @@ function pwaSetup(){
   });
 }
 if(typeof document !== 'undefined'){
-  document.addEventListener('DOMContentLoaded', function(){ pwaSetup(); render(); bootCloud(); });
+  document.addEventListener('DOMContentLoaded', function(){
+    pwaSetup(); render(); bootCloud();
+    setTimeout(checkUpdate, 4000);
+    document.addEventListener('visibilitychange', function(){
+      if(!document.hidden) setTimeout(checkUpdate, 800);
+    });
+  });
 }
 /* كل رسم بيفك المجسّم القديم ويركّب الجديد — مفيش مشاهد بتفضل شغالة في الخلفية. */
 (function(){
