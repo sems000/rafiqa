@@ -23,6 +23,9 @@ export default {
     if (req.method === 'GET' && url.pathname === '/health') {
       return json({ ok: true });
     }
+    if (req.method === 'GET' && url.pathname === '/file') {
+      return getFile(req, env, url);
+    }
     if (req.method !== 'POST' || url.pathname !== '/upload') {
       return json({ error: 'not_found' }, 404);
     }
@@ -108,6 +111,78 @@ async function profile(env, token, userId) {
   return Array.isArray(rows) && rows.length ? rows[0] : null;
 }
 
+/**
+ * Give a file back. The parts are documents in the channel; we ask Telegram for
+ * each one in order and stream them out joined, so the phone receives one body
+ * and only has to check the hash. The bot token stays on this side: a download
+ * link from Telegram carries the token in its path and must never reach a phone.
+ */
+async function getFile(req, env, url) {
+  const auth = req.headers.get('Authorization') || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!token) return json({ error: 'no_token' }, 401);
+  const user = await verify(env, token);
+  if (!user) return json({ error: 'bad_token' }, 401);
+
+  const mediaId = (url.searchParams.get('media_id') || '').replace(/[^0-9A-Za-z_-]/g, '');
+  if (!mediaId) return json({ error: 'no_media_id' }, 400);
+
+  const row = await photoRow(env, token, user.id, mediaId);
+  if (!row) return json({ error: 'not_found' }, 404);
+  const ids = Array.isArray(row.tg_parts) ? row.tg_parts : [];
+  if (!ids.length) return json({ error: 'no_parts', path: row.path }, 409);
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      try {
+        for (const id of ids) {
+          const part = await partBytes(env, id);
+          controller.enqueue(part);
+        }
+        controller.close();
+      } catch (e) {
+        controller.error(e);
+      }
+    }
+  });
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'X-Parts': String(ids.length),
+      'X-Sha256': row.sha256 || ''
+    }
+  });
+}
+
+async function photoRow(env, token, userId, mediaId) {
+  const r = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/gallery_photos?user_id=eq.${encodeURIComponent(userId)}&media_id=eq.${encodeURIComponent(mediaId)}&select=path,sha256,tg_parts`,
+    { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` } }
+  );
+  if (!r.ok) return null;
+  const rows = await r.json();
+  return Array.isArray(rows) && rows.length ? rows[0] : null;
+}
+
+/**
+ * One part. The Telegram download link is good for at least an hour and is
+ * asked for fresh every time, because it expires and because it carries the
+ * bot token.
+ */
+async function partBytes(env, dest) {
+  const fileId = String(dest).split(':')[2] || '';
+  if (!fileId) throw new Error('no_file_id');
+  const meta = await fetch(
+    `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${encodeURIComponent(fileId)}`
+  ).then((r) => r.json());
+  if (!meta.ok) throw new Error(meta.description || 'getfile_failed');
+  const r = await fetch(
+    `https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${meta.result.file_path}`
+  );
+  if (!r.ok) throw new Error('download_' + r.status);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
 // 20 MB and under: the bot posts it to the private channel and we keep the
 // message id. The file name carries the path so a restore can find it again.
 async function toTelegram(env, req, path, mime, caption) {
@@ -129,6 +204,9 @@ async function toTelegram(env, req, path, mime, caption) {
     const why = body && body.description ? body.description : `telegram_${r.status}`;
     throw new Error(why);
   }
-  return `tg:${body.result.message_id}`;
+  const doc = body.result.document || {};
+  // Both ids: the message id is for humans and logs, the file id is what a
+  // restore has to hand back to Telegram to get the bytes again.
+  return `tg:${body.result.message_id}:${doc.file_id || ''}`;
 }
 
