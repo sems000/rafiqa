@@ -59,6 +59,28 @@ final class GalleryUploader {
 
     static String endpoint() { return BACKUP_ENDPOINT; }
 
+    /** بيانات الموبايل مقفولة إلا لو المستخدم سمح بيها. */
+    static void setMobileAllowed(Context c, boolean allow) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("mobile", allow).apply();
+    }
+
+    static boolean mobileAllowed(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("mobile", false);
+    }
+
+    private static boolean onWifi(Context c) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
+                    c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.NetworkInfo ni = cm.getActiveNetworkInfo();
+            if (ni == null || !ni.isConnected()) return false;
+            return ni.getType() == android.net.ConnectivityManager.TYPE_WIFI
+                    || ni.getType() == android.net.ConnectivityManager.TYPE_ETHERNET;
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
     private GalleryUploader(Context c) {
         this.ctx = c.getApplicationContext();
     }
@@ -271,6 +293,10 @@ final class GalleryUploader {
                 long id = c.getLong(0);
                 String mediaId = prefix + id;
                 if (done.contains(mediaId)) continue;
+                if (!onWifi(ctx) && !mobileAllowed(ctx)) {
+                    state = "wifi";
+                    return sent;
+                }
                 long taken = c.getLong(1);
                 if (taken <= 0) taken = 0;
                 Uri uri = ContentUris.withAppendedId(base, id);

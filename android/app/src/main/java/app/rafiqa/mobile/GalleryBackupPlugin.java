@@ -76,6 +76,14 @@ public class GalleryBackupPlugin extends Plugin {
         }).start();
     }
 
+    /** هل يسمح بالرفع على بيانات الموبايل. الافتراضي: واي فاي بس. */
+    @PluginMethod
+    public void mobile(PluginCall call) {
+        Boolean allow = call.getBoolean("allow");
+        GalleryUploader.setMobileAllowed(getContext(), allow != null && allow);
+        resolveStatus(call);
+    }
+
     @PluginMethod
     public void status(PluginCall call) {
         resolveStatus(call);
