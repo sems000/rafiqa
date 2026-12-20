@@ -61,6 +61,22 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Stamp the page with this build's number
+        run: |
+          node -e '
+          const fs = require("fs");
+          const v = process.env.RAFIQA_VERSION_CODE;
+          if (!v || !/^[0-9]+$/.test(v)) { console.error("no build number"); process.exit(1); }
+          const p = "www/index.html";
+          const s = fs.readFileSync(p, "utf8");
+          const re = /var APP_BUILD = [0-9]+;/;
+          if (!re.test(s)) { console.error("APP_BUILD line not found in www/index.html"); process.exit(1); }
+          fs.writeFileSync(p, s.replace(re, "var APP_BUILD = " + v + ";"));
+          const check = /var APP_BUILD = ([0-9]+);/.exec(fs.readFileSync(p, "utf8"));
+          if (!check || check[1] !== v) { console.error("stamp did not take"); process.exit(1); }
+          console.log("APP_BUILD stamped:", v);
+          '
+
       - name: Copy the web build into the app and sync
         run: npx cap sync android
 

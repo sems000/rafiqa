@@ -36,6 +36,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--rose);box-shadow:0 0 
   background:#3B2A32;color:#fff;border-radius:18px;padding:13px 14px;display:none;box-shadow:0 10px 26px rgba(0,0,0,.22)}
 .updbar.on{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .updbar .t{font-size:13.5px;line-height:1.6}
+.updbar .t .s{display:block;font-size:11.5px;opacity:.78;margin-top:3px;line-height:1.5}
 .updbar button{background:#fff;color:#3B2A32;border-radius:12px;padding:9px 14px;font-weight:700;font-size:13px;flex:0 0 auto}
 .wrap{padding:0 16px 96px;max-width:560px;margin:0 auto}
 .card{background:var(--card);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);margin-bottom:14px;border:1px solid rgba(238,225,217,.7)}
@@ -278,6 +279,11 @@ var LS_KEY = 'rafiqa.v1';
 var SUPABASE_URL = 'https://mtdpbymvnqtpvmzbpnve.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_JBngLdLiMF6Vz6PiCDLkOg_mXTnJN9S';
 var APP_V = '2026-12-20.1';   /* نسخة الصفحة — بتتغير مع كل نشر، والتطبيق بيقارنها */
+/* رقم البناء اللي الصفحة دي متبنيّة جوّاه. لازم يطابق versionCode في build.gradle.
+   التطبيق بيقرا الرقم المثبَّت من Capacitor ويقارنه بالرقم ده. */
+var APP_BUILD = 54;
+/* مكان ملف التحديث — مكان واحد بس، لو اتغيّر يتغيّر هنا */
+var APK_URL = 'https://github.com/sems000/rafiqa/releases/download/v1.0-debug-2026-12-19/rafiqa-android-2026-12-20.apk';
 var NOTICE_V = 9;   /* ارفعي الرقم ده مع أي تعديل في الإشعار، فالمستخدمة توافق تاني */
 var PRIVACY_TEXT = "PRIVACY NOTICE AND CONSENT\n\nWelcome to Rafiqa. Please read this notice in full before creating an account. By using the app with an account, you agree to the practices described below.\n\n1. Data we store\nEverything you enter in the app is stored on our servers, not only on your device. This includes your email address; your age, height, weight, goal, activity level, food preferences and food allergies; your diet plan; every weight and body measurement you log; your workout plans and the sessions you complete; and your daily water intake. Your journal entries are stored on the server as well.\n\n2. Health data\nYour health data is used to calculate your calorie and nutrient needs and to build your plan. It is sensitive information, and we treat it as confidential. It is not used for any purpose other than providing the service to you.\n\n3. The private section\nIf you choose to enable the private section, we additionally store your answers about your situation, your recovery plan, and the days you record. Nothing in this section is stored unless you enable it yourself.\n\nA safety block sits inside this section. From it you can call the ambulance (123) and the mental health hotline (16328) with one tap, and send a prepared message to a trusted contact whose name and number you enter yourself; that contact stays on your device and is not sent to us. You can also switch on an alert to the application administrator for when you use the «I am in danger» button: while it is on, using that button sends him the time of the alert and nothing else. The switch is off unless you turn it on.\n\n4. Who can access your data\nYou can access all of your own data at any time. The application administrator can also view and manage your account: your plan, weight, progress, workouts and journal entries. This access exists so that your progress can be followed and your questions answered. Every time the administrator opens an account, that access is recorded in an audit log. This access also exists so that, if there is a risk to your safety, the administrator can notice it and help.\nProgress photos are stored on our servers, and the supervisor can see them like the rest of your data.\n\n5. What we do not do\nWe do not sell your data. We do not share it with any third party. We do not use it for advertising.\n\n6. Artificial intelligence\nWhen you describe your details by typing or by voice, or when you request a generated day, that text is sent to Google Gemini so that it can be understood. We do not send your name or your email address with it. You may always use manual entry without artificial intelligence.\n\n7. Permissions\nThe app may request permission to use your camera, for progress photographs; your microphone, for voice journal entries and for describing your details by voice; and notifications, for reminders. Each permission is optional, and declining any of them does not prevent you from using the rest of the app. The camera and microphone are used only while the relevant feature is open, and nothing is recorded in the background.\n\n8. Retention and your rights\nYour data is retained for as long as your account exists. You may delete your account at any time from inside the app, and all of your data will then be permanently deleted from our servers, with no possibility of recovery.\n\n9. Changes to this notice\nWe may update this notice. You will be informed of any material change before it takes effect.\n\n10. Consent\nBy continuing, you confirm that you have read this notice, understood it, and agree to it.\nIf you do not agree, please do not use the app, and your data stays on your phone.";
 
@@ -2525,6 +2531,7 @@ function onAction(a, el){
     case 'ch-tick': chTick(el.dataset.v); break;
     case 'ch-board': chBoard(el.dataset.v); render(); break;
     case 'upd-now': applyUpdate(); break;
+    case 'upd-apk': openApk(); break;
     case 'add-weight': addWeight(); break;
     case 'w-edit': editWeight(el.dataset.v); break;
     case 'w-edit-cancel': S.ui.wEdit = null; save(); render(); break;
@@ -5159,8 +5166,65 @@ function showUpdate(v){
     '<button data-a="upd-now">حدّث دلوقتي</button>';
   updBar();
 }
+
+/* ---- جوه تطبيق الأندرويد: التحديث بيوصل من هنا، مش من لينك ----
+   بنقرا رقم البناء المثبَّت من Capacitor. لو الرقم مش معروف، أو مش رقم، أو
+   نفس رقم الصفحة أو أحدث — مفيش أي تنبيه. مفيش تنبيه غلط أبداً. */
+function shellBuild(cb){
+  try{
+    var C = window.Capacitor;
+    var App = C && C.Plugins && C.Plugins.App;
+    if(!App || typeof App.getInfo !== 'function'){ cb(null); return; }
+    App.getInfo().then(function(info){
+      var b = parseInt(info && info.build, 10);
+      cb(isFinite(b) && b > 0 ? b : null);
+    }).catch(function(){ cb(null); });
+  }catch(e){ cb(null); }
+}
+function showUpdateShell(installed){
+  if(UPD.found) return;
+  if(!APK_URL) return;
+  UPD.found = true; UPD.v = String(APP_BUILD);
+  var el = document.getElementById('updbar');
+  if(el) el.innerHTML = '<div class="t">فيه نسخة أحدث من رفيق جاهزة.' +
+    '<span class="s">دوس نزّل، وبعد ما التحميل يخلص افتح الملف وثبّت النسخة الجديدة.</span></div>' +
+    '<button data-a="upd-apk">نزّل النسخة الجديدة</button>';
+  updBar();
+}
+function shellCheckUpdate(){
+  if(!inShell()) return;
+  if(!isFinite(APP_BUILD) || APP_BUILD <= 0) return;   /* رقم الصفحة مش معروف → مفيش تنبيه */
+  shellBuild(function(b){
+    if(b === null) return;                             /* مش عارفين المثبَّت → مفيش تنبيه */
+    if(b < APP_BUILD) showUpdateShell(b);
+  });
+}
+function openApk(){
+  if(!APK_URL) return;
+  try{
+    var B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser;
+    if(B && typeof B.open === 'function'){ B.open({url: APK_URL}); return; }
+  }catch(e){}
+  var opened = false;
+  try{ opened = !!window.open(APK_URL, '_system'); }catch(e){ opened = false; }
+  if(opened) return;
+  try{
+    var a = document.createElement('a');
+    a.href = APK_URL; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  }catch(e){}
+  /* لو مفتحش، منسيبها مش عارفة تعمل إيه: بنوريها اللينك نفسه */
+  var el = document.getElementById('updbar');
+  if(el){
+    el.innerHTML = '<div class="t">مقدرناش نفتح صفحة التنزيل لوحدنا.' +
+      '<span class="s">انسخ اللينك ده وحطه في المتصفح:</span></div>' +
+      '<input id="apk-link" readonly value="' + esc(APK_URL) + '" style="flex:1;min-width:0;font-size:11px;direction:ltr;padding:6px 8px;border-radius:10px;border:0"/>';
+    var inp = document.getElementById('apk-link');
+    if(inp){ try{ inp.focus(); inp.select(); }catch(e){} }
+  }
+}
 function checkUpdate(){
-  if(inShell()) return;
+  if(inShell()){ shellCheckUpdate(); return; }
   if(!netOn()) return;
   var now = Date.now();
   if(now - UPD.checked < 60000) return;
