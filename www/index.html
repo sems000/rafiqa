@@ -1481,6 +1481,7 @@ function chCard(){
 
 /* ============ المحادثات: كود، رسايل، بلوك وتبليغ ============ */
 var DM = {list:[], thread:null, msgs:[], other:'', otherId:'', replied:false, body:'', busy:false, timer:null, err:''};
+DM.pics = {}; DM.picTried = {};
 function dmStopPoll(){ if(DM.timer){ clearInterval(DM.timer); DM.timer = null; } }
 function dmPollStart(){
   dmStopPoll();
@@ -1582,17 +1583,70 @@ function viewChat(){
     h += '<div style="align-self:' + (mine ? 'flex-start' : 'flex-end') + ';max-width:82%;' +
       'background:' + (mine ? 'var(--rose)' : '#F3F0E9') + ';color:' + (mine ? '#fff' : 'var(--ink)') + ';' +
       'padding:9px 12px;border-radius:12px;font-size:13.5px;line-height:1.7">' +
-      (m.photo ? '<div class="muted" style="font-size:12px">صورة</div>' : '') +
+      (m.photo ? (DM.pics[m.id]
+        ? '<img src="' + esc(DM.pics[m.id]) + '" style="max-width:100%;border-radius:10px;display:block;margin-bottom:6px"/>'
+        : '<div class="muted" style="font-size:12px">صورة</div>') : '') +
       esc(m.body || '') + '<div style="font-size:10px;opacity:.65;margin-top:3px">' + dmTime(m.created_at) + '</div></div>';
   });
   h += '</div>';
   h += '<div class="card" style="position:fixed;bottom:calc(76px + env(safe-area-inset-bottom));left:12px;right:12px;margin:0">' +
     '<div class="row" style="gap:8px"><input id="dm-in" placeholder="اكتب رسالة…" style="flex:1"/>' +
+    '<button class="btn sm ghost" data-a="chat-photo" style="flex:0 0 auto;font-size:12px;' + (DM.replied ? '' : 'opacity:.38;border-style:dashed') + '">' + (DM.upBusy ? '…' : 'صورة') + '</button>' +
     '<button class="btn sm" data-a="chat-send" style="flex:0 0 auto">' + (DM.busy ? '…' : 'ابعت') + '</button></div>' +
+    '<input id="dm-pic" type="file" accept="image/*" style="display:none" onchange="dmPicPick(this)"/>' +
     '<p class="muted" style="font-size:11.5px;margin:8px 0 0">' +
     (DM.replied ? 'الصور مفتوحة بعد ما رد عليك.' : 'الصور بتتفتح بعد أول رد منه.') + '</p></div>';
   h += '</main>';
+  setTimeout(dmPicsLoad, 0);
   return h;
+}
+function dmPicsLoad(){
+  if(!SB.user || !DM.msgs || !DM.msgs.length) return;
+  var need = DM.msgs.filter(function(m){ return m.photo && !DM.pics[m.id] && !DM.picTried[m.id]; });
+  if(!need.length) return;
+  need.forEach(function(m){ DM.picTried[m.id] = true; });
+  sb().then(function(c){
+    return Promise.all(need.map(function(m){
+      return c.storage.from('chat_photos').createSignedUrl(m.photo, 3600).then(function(r){
+        if(r && r.data && r.data.signedUrl) DM.pics[m.id] = r.data.signedUrl;
+      }).catch(function(){});
+    }));
+  }).then(function(){ if(S.ui.screen === 'chat') render(); }).catch(function(){});
+}
+function dmPicPick(inp){
+  var f = inp && inp.files && inp.files[0];
+  if(inp) inp.value = '';
+  if(!f) return;
+  if(!DM.replied){ toast(gm('الصور بتتفتح بعد أول رد منه')); return; }
+  if(f.size > 12 * 1024 * 1024){ toast('الصورة كبيرة، جرّب صورة أصغر'); return; }
+  dmPhotoSend(f);
+}
+function dmPhotoSend(file){
+  if(!file || !DM.thread) return;
+  DM.upBusy = true; render();
+  var img = new Image(), url = URL.createObjectURL(file);
+  img.onload = function(){
+    var w = 1200, sc = Math.min(1, w / img.naturalWidth);
+    var cv = document.createElement('canvas');
+    cv.width = Math.round(img.naturalWidth * sc); cv.height = Math.round(img.naturalHeight * sc);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    URL.revokeObjectURL(url);
+    cv.toBlob(function(blob){
+      if(!blob){ DM.upBusy = false; toast('مش قادر أجهز الصورة'); render(); return; }
+      var path = DM.thread + '/' + Date.now() + '.jpg';
+      sb().then(function(c){
+        return c.storage.from('chat_photos').upload(path, blob, {contentType:'image/jpeg', upsert:false});
+      }).then(function(r){
+        if(r && r.error) throw r.error;
+        return sb().then(function(c){ return c.rpc('dm_send_photo', {p_thread: DM.thread, p_path: path}); });
+      }).then(function(r){
+        if(r && r.error) throw r.error;
+        DM.upBusy = false; dmFetch(); dmLoadList();
+      }).catch(function(){ DM.upBusy = false; toast('الصورة مبعتتش'); render(); });
+    }, 'image/jpeg', 0.82);
+  };
+  img.onerror = function(){ DM.upBusy = false; toast('مش قادر أقرا الصورة'); render(); };
+  img.src = url;
 }
 function dmCard(){
   var h = '<div class="card"><div class="row between"><h3 style="font-size:16px;margin:0">رسايلي</h3>' +
@@ -2355,6 +2409,7 @@ function onAction(a, el){
     case 'chat-menu': S.ui.chatMenu = !S.ui.chatMenu; render(); break;
     case 'chat-block': dmBlock(); break;
     case 'chat-report': dmReport(); break;
+    case 'chat-photo': (function(){ var el=document.getElementById('dm-pic'); if(el) el.click(); })(); break;
     case 'chat-send': dmSend(); break;
     case 'ch-open': S.ui.screen = 'challenges'; save(); render(); chLoad(); break;
     case 'ch-back': S.ui.screen = null; save(); render(); break;
