@@ -424,7 +424,6 @@ final class GalleryUploader {
              .setContentText("\u0627\u062a\u0631\u0641\u0639\u062a " + doneCount + " \u0635\u0648\u0631\u0629")
              .setOngoing(true)
              .setOnlyAlertOnce(true)
-             .setSilent(true)
              .setShowWhen(false);
             nm.notify(NOTE_ID, b.build());
         } catch (Exception ignored) {
