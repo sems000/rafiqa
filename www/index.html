@@ -292,13 +292,13 @@ function viewDisabled(){
   return '<div class="sheet"><div class="hd"><h1>الحساب متوقف</h1>' +
     '<div class="sub">الحساب ده متوقف من المشرف</div></div>' +
     '<main class="wrap" style="padding-top:10px">' +
-    '<div class="card"><p style="font-size:14px;line-height:1.9;margin:0">الحساب متوقف دلوقتي، ومش هتقدر تكملي في التطبيق. بياناتك محفوظة زي ما هي. لو ده مش متوقع، كلمي المشرف.</p></div>' +
+    gm('<div class="card"><p style="font-size:14px;line-height:1.9;margin:0">الحساب متوقف دلوقتي، ومش هتقدر تكملي في التطبيق. بياناتك محفوظة زي ما هي. لو ده مش متوقع، كلمي المشرف.</p></div>') +
     '<button class="btn sm ghost" style="margin-top:12px" data-a="auth-out">خروج</button>' +
     '</main></div>';
 }
 function viewNoticeGate(){
   return '<div class="sheet"><div class="hd"><h1>إشعار محدّث</h1>' +
-    '<div class="sub">اتغير الإشعار، اقرايه ووافقي تاني عشان تكملي</div></div>' +
+    gm('<div class="sub">اتغير الإشعار، اقرايه ووافقي تاني عشان تكملي</div></div>') +
     '<main class="wrap" style="padding-top:6px;padding-bottom:30px">' +
     privacyHtml(true) +
     '<button class="btn" style="margin-top:12px" data-a="notice-agree">قرأته وموافقة</button>' +
@@ -346,7 +346,7 @@ function privacyHtml(withPerms){
   h += '</div>';
   return h;
 }
-var PRIVACY_LINE = 'بياناتك بتتخزن على السيرفر عشان تقدري تفتحي التطبيق من أي جهاز. خطتك ووزنك وتقدمك بيشوفهم مسؤول التطبيق عشان يتابع معاك، وتقدري توقفي ده من الإعدادات في أي وقت. الجزء الخاص بيتحفظ في حسابك على السيرفر لما تفعّليه بنفسك، عشان تقدري ترجعيه من أي جهاز. تقدري تحذفي حسابك وكل بياناتك من جوه التطبيق في أي وقت.';
+var PRIVACY_LINE = gm('بياناتك بتتخزن على السيرفر عشان تقدري تفتحي التطبيق من أي جهاز. خطتك ووزنك وتقدمك بيشوفهم مسؤول التطبيق عشان يتابع معاك، وتقدري توقفي ده من الإعدادات في أي وقت. الجزء الخاص بيتحفظ في حسابك على السيرفر لما تفعّليه بنفسك، عشان تقدري ترجعيه من أي جهاز. تقدري تحذفي حسابك وكل بياناتك من جوه التطبيق في أي وقت.');
 
 var ACTIVITY = [
   {id:'sed',   label:'قاعدة أغلب اليوم',        note:'شغل مكتبي أو دراسة من غير حركة', mult:1.2},
@@ -524,6 +524,43 @@ function gender(){
 }
 function isMale(){ return gender() === 'male'; }
 function gs(f, m){ return isMale() ? m : f; }
+/* gm: بيحوّل نص ثابت من صيغة المؤنث للمذكر لو الحساب ولد */
+var GM_RULES = [
+  [/وإنتي/g,'وإنت'],[/إنتي/g,'إنت'],[/انتي/g,'انت'],[/كنتي/g,'كنت'],
+  [/بتسجليه/g,'بتسجله'],[/بتحبيها/g,'بتحبها'],[/بتحبيهوش/g,'بتحبهوش'],[/بتحبيه/g,'بتحبه'],
+  [/عايزة/g,'عايز'],[/محتاجة/g,'محتاج'],[/متأكدة/g,'متأكد'],[/مبسوطة/g,'مبسوط'],[/زعلانة/g,'زعلان'],
+  [/هتوصلي/g,'هتوصل'],[/هتقدر/g,'هتقدر'],
+  [/اكتبيها/g,'اكتبها'],[/اكتبيه/g,'اكتبه'],[/اكتبي/g,'اكتب'],
+  [/سجّلي/g,'سجّل'],[/سجلي/g,'سجل'],
+  [/كمّلي/g,'كمّل'],[/كملي/g,'كمل'],
+  [/شوفي/g,'شوف'],[/جربي/g,'جرّب'],[/اختاري/g,'اختار'],[/ابدأي/g,'ابدأ'],[/قولي/g,'قول'],
+  [/اعملي/g,'اعمل'],[/اشربي/g,'اشرب'],[/نامي/g,'نام'],[/اضغطي/g,'اضغط'],[/افتحي/g,'افتح'],
+  [/دوسي/g,'دوس'],[/حددي/g,'حدد'],[/راجعي/g,'راجع'],[/كرري/g,'كرر'],[/غيري/g,'غيّر'],
+  [/ساعديني/g,'ساعدني'],[/قومي/g,'قوم'],[/كلمي/g,'كلم'],[/حطي/g,'حط'],[/ارفعي/g,'ارفع'],
+  [/قرّبي/g,'قرّب'],[/ادفعي/g,'ادفع'],[/لفي/g,'لف'],[/استني/g,'استنى'],[/ميلي/g,'ميل'],
+  [/ارجعي/g,'ارجع'],[/شدّي/g,'شد'],[/بدّليها/g,'بدّلها'],[/وافقي/g,'وافق'],[/اقرايه/g,'اقراه'],
+  [/تبدّلي/g,'تبدّل'],[/تعمليه/g,'تعمله'],[/بتعمليه/g,'بتعمله'],
+  [/تقدري/g,'تقدر'],[/تفتحي/g,'تفتح'],[/توقفي/g,'توقف'],[/تكملي/g,'تكمل'],[/تشوفي/g,'تشوف'],
+  [/تتحكمي/g,'تتحكم'],[/تشتغلي/g,'تشتغل'],[/ترجعيه/g,'ترجعه'],[/تتكلمي/g,'تتكلم'],[/تسليكي/g,'تسلي'],
+  [/تكتبيه/g,'تكتبه'],[/تكتبي/g,'تكتب'],[/تعملي/g,'تعمل'],[/تحسي/g,'تحس'],[/تفعّليها/g,'تفعّلها'],
+  [/فعّلتيها/g,'فعّلتها'],[/قفلتيها/g,'قفلتها'],[/تحبي/g,'تحب'],[/تحبيه/g,'تحبه'],[/بتاكلي/g,'بتاكل'],
+  [/بترفعي/g,'بترفع'],[/بتنزلي/g,'بتنزل'],[/بتميلي/g,'بتميل'],[/بترجعي/g,'بترجع'],[/بتقربي/g,'بتقرب'],
+  [/بتدفعي/g,'بتدفع'],[/بتلفي/g,'بتلف'],[/بتقعدي/g,'بتقعد'],[/بتطلعي/g,'بتطلع'],[/بتمدّي/g,'بتمد'],
+  [/بتقرّبي/g,'بتقرّب'],[/بتحاربي/g,'بتحارب'],
+  [/اقفلي/g,'اقفل'],[/جربتي/g,'جربت'],[/تبطلي/g,'تبطل'],[/خدي/g,'خد'],[/اقعدي/g,'اقعد'],
+  [/واقفي/g,'واقف'],[/مرتاحة/g,'مرتاح'],[/عاملة حساب/g,'عامل حساب'],[/رفعتِ/g,'رفعت'],
+  [/انزلي/g,'انزل'],[/اطلعي/g,'اطلع'],[/بدّلي/g,'بدّل'],[/مدّي/g,'مدّ'],[/نزّلي/g,'نزّل'],
+  [/دوّسي/g,'دوّس'],[/اتني/g,'اثني'],[/ارتفعي/g,'ارتفع'],[/اتنفسي/g,'اتنفس'],[/بصي/g,'بص'],
+  [/اسألي/g,'اسأل'],[/سيبي/g,'سيب'],[/هاتي/g,'هات'],[/حافظي/g,'حافظ'],[/ركزي/g,'ركز'],
+  [/يكي/g,'يك']
+];
+function gm(s){
+  if(s === null || s === undefined) return s;
+  try{ if(!isMale()) return s; }catch(e){ return s; }
+  var t = String(s);
+  for(var i=0;i<GM_RULES.length;i++) t = t.replace(GM_RULES[i][0], GM_RULES[i][1]);
+  return t;
+}
 
 /* ============ الحساب الغذائي ============ */
 /* الوزن واقف من أسبوعين: نعدّل السعرات ونقول السبب */
@@ -882,8 +919,8 @@ function viewOnboard(){
       '<button class="opt '+(d.gender==='male'?'on':'')+'" data-a="onb-gender" data-v="male"><span class="dot"></span><span><b>ذكر</b><span>نفس الحاجة، بأرقام وتمارين مناسبة.</span></span></button>' +
       '</div></div>' +
       '<div class="card"><h2 style="font-size:18px;margin-bottom:6px">' + gs('أهلاً بيكي','أهلاً بيك') + '</h2>' +
-      '<p class="muted" style="font-size:14px">كل حاجة بتكتبيها هنا بتتخزن في حسابك على السيرفر، عشان تلاقيها من أي جهاز.</p>' +
-      '<div class="field"><label>اسمك (اختياري)</label><input id="o-name" value="'+esc(d.name)+'" placeholder="اسمك أو لقب تحبيه"/></div>' +
+      gm('<p class="muted" style="font-size:14px">كل حاجة بتكتبيها هنا بتتخزن في حسابك على السيرفر، عشان تلاقيها من أي جهاز.</p>') +
+      '<div class="field"><label>اسمك (اختياري)</label><input id="o-name" value="'+esc(d.name)+gm('" placeholder="اسمك أو لقب تحبيه"/></div>') +
       '<div class="two"><div class="field"><label>السن</label><input id="o-age" type="number" inputmode="numeric" value="'+esc(d.age)+'" placeholder="18"/></div>' +
       '<div class="field"><label>الطول (سم)</label><input id="o-height" type="number" inputmode="decimal" value="'+esc(d.height)+'" placeholder="160"/></div></div>' +
       '<div class="field"><label>الوزن الحالي (كجم)</label><input id="o-weight" type="number" inputmode="decimal" value="'+esc(d.weight)+'" placeholder="70"/></div>' +
@@ -927,8 +964,8 @@ function viewOnboard(){
       '<div><b>'+fmt(t.water)+' مل</b><span>مياه</span></div></div>' +
       '<p class="muted" style="font-size:13px;margin-top:12px">حسبناها بمعادلة Mifflin-St Jeor: حرقك الأساسي '+fmt(t.bmr)+
       ' سعرة، ونشاطك رفعها لـ '+fmt(t.tdee)+'، وبعدين '+esc(t.step)+'. الأرقام بتتحدث لوحدها مع كل وزن جديد.</p>' +
-      (t.capped ? '<p class="muted" style="font-size:13px">حطينا حد أدنى آمن للسعرات، مش أقل من احتياج جسمك الأساسي.</p>' : '') +
-      '<p class="muted" style="font-size:13px">'+pool+' نوع أكل متاح ' + gs('ليكي','ليك') + ' بعد استبعاد اللي مش بتحبيه والحساسية.</p></div>' +
+      (t.capped ? gm('<p class="muted" style="font-size:13px">حطينا حد أدنى آمن للسعرات، مش أقل من احتياج جسمك الأساسي.</p>') : '') +
+      '<p class="muted" style="font-size:13px">'+pool+' نوع أكل متاح ' + gs('ليكي','ليك') + gm(' بعد استبعاد اللي مش بتحبيه والحساسية.</p></div>') +
       '<button class="btn" data-a="onb-finish">يلا نبدأ</button>';
   }
   var back = step>0 ? '<button class="btn ghost" style="margin-top:10px" data-a="onb-prev">رجوع</button>' : '';
@@ -1042,7 +1079,7 @@ function viewMorning(){
         '<span class="muted" style="font-size:12.5px">' + meals[0].items.map(function(it){ var f = foodById(it.id); return f ? f.n : ''; }).filter(Boolean).join(' · ') + '</span></div></div>' : '') + '</div>';
   } else if(step === 1){
     h += '<div class="card"><h2 style="font-size:20px;margin-bottom:6px">وزنك النهارده</h2>' +
-      '<p class="muted" style="font-size:13.5px">أول حاجة في الصبح هي أصدق رقم. سجّليه ولو مرة في الأسبوع كفاية.</p>' +
+      gm('<p class="muted" style="font-size:13.5px">أول حاجة في الصبح هي أصدق رقم. سجّليه ولو مرة في الأسبوع كفاية.</p>') +
       '<div class="row" style="margin-top:10px"><input id="m-w" type="number" inputmode="decimal" placeholder="الوزن بالكيلو" style="flex:1"/>' +
       '<button class="btn sm" data-a="morn-weight" style="flex:0 0 auto">سجّل</button></div>' +
       (S.weights.length ? '<p class="muted" style="font-size:12px;margin-top:8px">آخر وزن مسجل: ' + S.weights[S.weights.length-1].kg + ' كجم</p>' : '') + '</div>';
@@ -1089,7 +1126,7 @@ function viewGoals(){
     h += '<div class="card"><div class="row between" style="margin-bottom:6px"><h3 style="font-size:16px;margin:0">' +
       sc.n + '</h3><span class="muted" style="font-size:12px">' + goalsDone(sc.id) + ' من ' + list.length + '</span></div>';
     if(!list.length){
-      h += '<p class="muted" style="font-size:13px">لسه مفيش أهداف ' + sc.n + '. اكتبي أول واحد تحت.</p>';
+      h += '<p class="muted" style="font-size:13px">لسه مفيش أهداف ' + sc.n + gm('. اكتبي أول واحد تحت.</p>');
     } else {
       h += '<div>' + list.map(function(g){
         return '<div class="item" style="align-items:center;gap:10px">' +
@@ -1135,7 +1172,7 @@ function viewHome(){
   var gDay = goalsBy('day'), gMonth = goalsBy('month'), gYear = goalsBy('year');
   if(gDay.length || gMonth.length || gYear.length || true){
     h += '<div class="card"><div class="row between"><h3 style="font-size:16px;margin:0">أهدافك</h3>' +
-      '<button class="btn sm ghost" data-a="goals-open">افتحي</button></div>' +
+      gm('<button class="btn sm ghost" data-a="goals-open">افتحي</button></div>') +
       '<div class="stat" style="margin-top:10px">' +
       '<div><b>' + goalsDone('day') + '/' + gDay.length + '</b><span>يومي</span></div>' +
       '<div><b>' + goalsDone('month') + '/' + gMonth.length + '</b><span>شهري</span></div>' +
@@ -1153,7 +1190,7 @@ function viewHome(){
 
   if(!S.gate){
     h += '<div class="card tight"><div class="row between" style="gap:12px">' +
-      '<span style="font-size:14px;line-height:1.6">هل فيه حاجة خاصة بتضايقك وعايزة تشتغلي عليها؟</span>' +
+      gm('<span style="font-size:14px;line-height:1.6">هل فيه حاجة خاصة بتضايقك وعايزة تشتغلي عليها؟</span>') +
       '<button class="btn sm" data-a="gate-yes-home" style="flex:0 0 auto">أيوه</button>' +
       '<button class="btn sm ghost" data-a="gate-no-home" style="flex:0 0 auto">لا</button></div></div>';
   }
@@ -1178,8 +1215,8 @@ function viewHome(){
       '<button class="btn sm ghost" style="margin-top:8px" data-a="msg-ok" data-v="' + esc(mm.id) + '">تم</button></div>';
   }
   if(cfgOn('feel')) h += '<div class="card"><div class="row between"><div><div style="font-size:15px;font-weight:700">' + esc(T('feel_title','حاسة بإيه؟')) + '</div>' +
-      '<div class="muted" style="font-size:12px;margin-top:2px">اكتبي إحساسك ونشوف الاحتمالات الشائعة</div></div>' +
-      '<button class="btn sm" data-a="feel-open">افتحي</button></div></div>';
+      gm('<div class="muted" style="font-size:12px;margin-top:2px">اكتبي إحساسك ونشوف الاحتمالات الشائعة</div></div>') +
+      gm('<button class="btn sm" data-a="feel-open">افتحي</button></div></div>');
   if(cfgOn('diet')) h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">أكل النهارده</h3>' +
     today.meals.map(function(m){
       var tt = mealTotals(m);
@@ -1191,7 +1228,7 @@ function viewHome(){
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">' + gs('سجّلي وزنك','سجّل وزنك') + '</h3>' +
     '<div class="row"><input id="w-in" type="number" inputmode="decimal" placeholder="الوزن بالكيلو" style="flex:1"/>' +
     '<button class="btn sm" data-a="add-weight" style="flex:0 0 auto">سجّل</button></div>' +
-    (S.ui.wEdit ? '<p class="muted" style="font-size:12px;margin-top:6px;color:#8a6a4f">بتعدلي وزن ' + esc(S.ui.wEdit) + ' — اكتبي الرقم الصح واضغطي حفظ. ' +
+    (S.ui.wEdit ? '<p class="muted" style="font-size:12px;margin-top:6px;color:#8a6a4f">بتعدلي وزن ' + esc(S.ui.wEdit) + gm(' — اكتبي الرقم الصح واضغطي حفظ. ') +
       '<button class="btn sm ghost" style="padding:2px 8px;font-size:11px;margin-top:4px" data-a="w-edit-cancel">إلغاء</button></p>' : '') +
     '<p class="muted" style="font-size:12.5px;margin-top:8px">كل وزن جديد بيعيد حساب سعراتك والخطة كلها على طول.</p></div>';
 
@@ -1224,7 +1261,7 @@ function viewPlan(){
       }).join('') + '</div>';
   });
   h += aiPlanCard(d);
-  h += '<div class="card tight"><p class="muted" style="font-size:12.5px;margin:0">دوسي على علامة التبديل تبدّلي أي نوع بأي نوع تاني من نفس النوع، والجرامات بتتظبط لوحدها. الخطة بتتغير كل ما تسجلي وزن جديد.</p></div>';
+  h += gm('<div class="card tight"><p class="muted" style="font-size:12.5px;margin:0">دوسي على علامة التبديل تبدّلي أي نوع بأي نوع تاني من نفس النوع، والجرامات بتتظبط لوحدها. الخطة بتتغير كل ما تسجلي وزن جديد.</p></div>');
   return h;
 }
 
@@ -1247,10 +1284,10 @@ function viewProgress(){
     '<div class="center"><div class="muted" style="font-size:12px">من البداية</div><b style="font-size:18px;color:'+(diff<0?'#4b7a58':'#B4462F')+'">'+(diff>0?'+':'')+diff+' كجم</b></div></div>' +
     chartSVG() + '</div>';
 
-  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">سجّلي وزن</h3>' +
+  h += gm('<div class="card"><h3 style="font-size:16px;margin-bottom:8px">سجّلي وزن</h3>') +
     '<div class="row"><input id="w-in" type="number" inputmode="decimal" placeholder="الوزن بالكيلو" style="flex:1"/>' +
     '<button class="btn sm" data-a="add-weight" style="flex:0 0 auto">سجّل</button></div>' +
-    (S.ui.wEdit ? '<p class="muted" style="font-size:12px;margin-top:6px;color:#8a6a4f">بتعدلي وزن ' + esc(S.ui.wEdit) + ' — اكتبي الرقم الصح واضغطي سجّل. ' +
+    (S.ui.wEdit ? '<p class="muted" style="font-size:12px;margin-top:6px;color:#8a6a4f">بتعدلي وزن ' + esc(S.ui.wEdit) + gm(' — اكتبي الرقم الصح واضغطي سجّل. ') +
       '<button class="btn sm ghost" style="padding:2px 8px;font-size:11px;margin-top:4px" data-a="w-edit-cancel">إلغاء</button></p>' : '') + '</div>' +
     ((S.weights || []).length
       ? '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">أوزانك</h3>' +
@@ -1311,7 +1348,7 @@ function viewProgress(){
 function chartSVG(){
   var ws = S.weights.slice(-14);
   if(ws.length < 2){
-    return '<p class="muted" style="font-size:13px;margin-top:10px">سجّلي وزنك مرتين على الأقل وهتلاقي الرسم البياني هنا.</p>';
+    return gm('<p class="muted" style="font-size:13px;margin-top:10px">سجّلي وزنك مرتين على الأقل وهتلاقي الرسم البياني هنا.</p>');
   }
   var vals = ws.map(function(x){return x.kg;});
   var min = Math.min.apply(null, vals) - 1, max = Math.max.apply(null, vals) + 1;
@@ -1401,7 +1438,7 @@ function chBoard(id){
 function viewChallenges(){
   var h = '<div class="hd"><div class="row between"><button data-a="ch-back" style="font-size:14px;color:var(--muted)">‹ رجوع</button>' +
     '<h1 style="font-size:18px;margin:0">التحديات</h1><span style="width:52px"></span></div>' +
-    '<div class="sub">قصيرة، من 5 لـ 7 أيام. كل يوم بتسجليه بيزود الشعلة.</div></div><main class="wrap">';
+    gm('<div class="sub">قصيرة، من 5 لـ 7 أيام. كل يوم بتسجليه بيزود الشعلة.</div></div><main class="wrap">');
   if(!CH.list.length){
     h += '<div class="card"><p class="muted" style="font-size:13px">بنحمّل التحديات…</p></div>';
   }
@@ -1415,9 +1452,9 @@ function viewChallenges(){
       '<div class="bar" style="margin-top:10px"><i style="width:' + Math.min(100, Math.round(done / ch.days * 100)) + '%"></i></div>' +
       '<div class="row between" style="margin-top:10px">' +
       '<span class="muted" style="font-size:12.5px">شعلة ' + streak + ' يوم</span>' +
-      (j ? (finished ? '<span class="badge">خلصت</span>' : '<button class="btn sm" data-a="ch-tick" data-v="' + esc(ch.id) + '">' + (chDoneToday(j) ? 'متسجل النهارده ✓' : 'سجّلي النهارده') + '</button>')
+      (j ? (finished ? '<span class="badge">خلصت</span>' : '<button class="btn sm" data-a="ch-tick" data-v="' + esc(ch.id) + '">' + (chDoneToday(j) ? 'متسجل النهارده ✓' : gm('سجّلي النهارده')) + '</button>')
          : '<button class="btn sm" data-a="ch-join" data-v="' + esc(ch.id) + '">ابدأ التحدي</button>') + '</div>' +
-      (j ? '<button class="btn ghost sm" style="margin-top:10px" data-a="ch-board" data-v="' + esc(ch.id) + '">شوفي المتصدرين</button>' : '') +
+      (j ? '<button class="btn ghost sm" style="margin-top:10px" data-a="ch-board" data-v="' + esc(ch.id) + gm('">شوفي المتصدرين</button>') : '') +
       (CH.board[ch.id] ? '<div style="margin-top:10px">' + (Array.isArray(CH.board[ch.id]) && CH.board[ch.id].length
         ? CH.board[ch.id].map(function(r, i){ return '<div class="item"><span class="n">' + (i+1) + '. ' + esc(r.name) + '</span><span class="g">' + r.days + ' يوم' + (r.done ? ' ✓' : '') + '</span></div>'; }).join('')
         : '<p class="muted" style="font-size:12.5px">مفيش متسابقين لسه.</p>') + '</div>' : '') +
@@ -1429,7 +1466,7 @@ function viewChallenges(){
 function chCard(){
   var joined = CH.list.filter(function(ch){ return CH.joins[ch.id]; });
   var h = '<div class="card"><div class="row between"><h3 style="font-size:16px;margin:0">تحديات</h3>' +
-    '<button class="btn sm ghost" data-a="ch-open">افتحي</button></div>';
+    gm('<button class="btn sm ghost" data-a="ch-open">افتحي</button></div>');
   if(!joined.length){
     h += '<p class="muted" style="font-size:12.5px;margin:8px 0 0">تحدي قصير من ٥ لـ ٧ أيام بيديك بداية وهدف واضح.</p>';
   } else {
@@ -1539,7 +1576,7 @@ function viewChat(){
       '<button class="btn ghost" data-a="chat-report">بلّغ عن المحادثة</button></div>';
   }
   h += '<div class="card" style="min-height:220px;display:flex;flex-direction:column;gap:8px">';
-  if(!DM.msgs.length) h += '<p class="muted" style="font-size:13px;margin:auto;text-align:center">لسه مفيش رسايل. اكتبي أول رسالة.</p>';
+  if(!DM.msgs.length) h += gm('<p class="muted" style="font-size:13px;margin:auto;text-align:center">لسه مفيش رسايل. اكتبي أول رسالة.</p>');
   DM.msgs.forEach(function(m){
     var mine = m.sender_id === (SB.user && SB.user.id);
     h += '<div style="align-self:' + (mine ? 'flex-start' : 'flex-end') + ';max-width:82%;' +
@@ -1616,10 +1653,10 @@ function viewProfile(){
 
   if(!inShell()){
     if(cfgOn('journal')) h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">يومياتي</h3>' +
-      '<p class="muted" style="font-size:12.5px;margin-bottom:8px">اكتبي عن يومك في سطور قصيرة. بتتحفظ على حسابك.</p>' +
-      '<button class="btn sm" data-a="jrn-open">افتحي اليوميات</button></div>';
+      gm('<p class="muted" style="font-size:12.5px;margin-bottom:8px">اكتبي عن يومك في سطور قصيرة. بتتحفظ على حسابك.</p>') +
+      gm('<button class="btn sm" data-a="jrn-open">افتحي اليوميات</button></div>');
     h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">تثبيت التطبيق</h3>' +
-      '<p class="muted" style="font-size:12.5px">لو فتحتي الصفحة من لينك على النت، تقدري تثبتيها كتطبيق على الشاشة الرئيسية.</p>' +
+      gm('<p class="muted" style="font-size:12.5px">لو فتحتي الصفحة من لينك على النت، تقدري تثبتيها كتطبيق على الشاشة الرئيسية.</p>') +
       '<button class="btn ghost" style="margin-top:10px" data-a="install">ثبّتي على الشاشة</button>' +
       '<p class="muted" style="font-size:12px;margin-top:8px" id="install-note"></p></div>';
   }
@@ -1641,7 +1678,7 @@ function viewProfile(){
     permRow('notif', 'الإشعارات', 'تنبيهات التذكير.') + '</div>';
 
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">حقوق الصور</h3>' +
-    '<p class="muted" style="font-size:11.5px">صور التمارين من ويكيميديا كومنز، ومرخّصة كالتالي:</p>' +
+    gm('<p class="muted" style="font-size:11.5px">صور التمارين من ويكيميديا كومنز، ومرخّصة كالتالي:</p>') +
     Object.keys(CLIP_META).concat(Object.keys(STILL_META)).map(function(k){
       var m = CLIP_META[k] || STILL_META[k];
       var nm = exById(k) ? exById(k).n : k;
@@ -1672,9 +1709,9 @@ function viewFeel(){
     var r = f.res;
     if(r.urgent){
       h += '<div class="card" style="border-color:#E7B4B4;background:#FDF4F4">' +
-        '<h2 style="font-size:17px;margin-bottom:6px">شوفي دكتور دلوقتي</h2>' +
+        gm('<h2 style="font-size:17px;margin-bottom:6px">شوفي دكتور دلوقتي</h2>') +
         '<p style="font-size:13.5px;line-height:1.9">' + esc(r.urgent_reason || 'اللي وصفته محتاج طبيب بسرعة.') + '</p>' +
-        '<p class="muted" style="font-size:12px;margin-top:8px">ده مش تشخيص. الخطوة الصح إنك تتكلمي مع دكتور، ومتستنيش.</p></div>';
+        gm('<p class="muted" style="font-size:12px;margin-top:8px">ده مش تشخيص. الخطوة الصح إنك تتكلمي مع دكتور، ومتستنيش.</p></div>');
     } else {
       h += '<div class="card"><p style="font-size:13.5px;line-height:1.9">' + esc(r.body || '') + '</p></div>';
       if((r.causes || []).length){
@@ -1700,7 +1737,7 @@ function viewFeel(){
     return h;
   }
 
-  h += '<div class="card"><h3 style="font-size:15px;margin-bottom:6px">اكتبي إحساسك</h3>' +
+  h += gm('<div class="card"><h3 style="font-size:15px;margin-bottom:6px">اكتبي إحساسك</h3>') +
     '<textarea id="feel-in" rows="3" placeholder="مثال: وزني بيزيد في بطني، وشعري بيقع، وبحس بتعب على طول">' + esc(f.text || '') + '</textarea>' +
     '<p class="muted" style="font-size:11.5px;margin-top:6px">كلامك بيتبعت لمساعد ذكاء اصطناعي عشان يشرح الاحتمالات الشائعة. مش تشخيص، ومش بديل عن دكتور.</p></div>';
 
@@ -1715,8 +1752,8 @@ function viewFeel(){
     }).join('') + '</div></div>';
 
   if(f.err) h += '<p class="muted" style="font-size:12.5px;color:#B04A4A">' + esc(f.err) + '</p>';
-  h += '<button class="btn" style="margin-top:10px" data-a="feel-go">' + (f.busy ? 'بفكر معاكي…' : 'شوفي الاحتمالات') + '</button>';
-  h += '<p class="muted" style="font-size:11px;margin-top:8px">لو فيه ألم شديد أو نزيف أو إغماء، متستنيش التحليل — كلمي دكتور على طول.</p>';
+  h += '<button class="btn" style="margin-top:10px" data-a="feel-go">' + (f.busy ? 'بفكر معاكي…' : gm('شوفي الاحتمالات')) + '</button>';
+  h += gm('<p class="muted" style="font-size:11px;margin-top:8px">لو فيه ألم شديد أو نزيف أو إغماء، متستنيش التحليل — كلمي دكتور على طول.</p>');
   h += '</main></div>';
   return h;
 }
@@ -1729,8 +1766,8 @@ function feelGo(){
   var f = feelState();
   feelSyncText(f);
   var txt = String(f.text || '').trim();
-  if(txt.length < 12){ f.err = 'اكتبي شوية تفاصيل أكتر عشان نقدر نساعد.'; render(); return; }
-  if(!SB.user){ toast('الخاصية دي محتاجة حساب'); return; }
+  if(txt.length < 12){ f.err = gm('اكتبي شوية تفاصيل أكتر عشان نقدر نساعد.'); render(); return; }
+  if(!SB.user){ toast(gm('الخاصية دي محتاجة حساب')); return; }
   if(!cfgOn('ai')){ f.err = 'المساعد مقفول دلوقتي. جرّبي تاني بعدين.'; render(); return; }
   f.busy = true; f.err = ''; render();
   sb().then(function(c){
@@ -1782,7 +1819,7 @@ function viewJournal(){
     '<button class="btn sm ghost" data-a="jrn-back">رجوع</button></div>';
   h += '<div class="jrn-body" id="jrn-body">';
   if(!list.length){
-    h += '<div class="jrn-empty">مساحة تكتبي فيها يومك.<br>مفيش ردود هنا — إنتي وبس.</div>';
+    h += gm('<div class="jrn-empty">مساحة تكتبي فيها يومك.<br>مفيش ردود هنا — إنتي وبس.</div>');
   }else{
     var lastDay = '';
     list.forEach(function(e){
@@ -1793,7 +1830,7 @@ function viewJournal(){
     });
   }
   h += '</div>';
-  h += '<div class="jrn-send"><textarea id="jrn-in" rows="1" placeholder="اكتبي حاجة عن يومك…"></textarea>' +
+  h += gm('<div class="jrn-send"><textarea id="jrn-in" rows="1" placeholder="اكتبي حاجة عن يومك…"></textarea>') +
     '<button class="btn sm" data-a="jrn-send">إرسال</button></div>';
   h += '</div>';
   return h;
@@ -1803,7 +1840,7 @@ function jrnSend(){
   var el = document.getElementById('jrn-in');
   var txt = el ? String(el.value || '').trim() : '';
   if(!txt) return;
-  if(!SB.user){ toast('اليوميات محتاجة حساب'); return; }
+  if(!SB.user){ toast(gm('اليوميات محتاجة حساب')); return; }
   var at = new Date().toISOString();
   S.journal = S.journal || [];
   S.journal.push({id: jrnUuid(), at: at, body: txt.slice(0, 2000)});
@@ -1815,10 +1852,10 @@ function jrnSend(){
 function viewGate(){
   return '<div class="sheet"><div class="hd"><h1>مساحة خاصة</h1><div class="sub">مش ظاهرة في أي مكان تاني في التطبيق</div></div>' +
     '<main class="wrap" style="padding-top:10px;padding-bottom:30px">' +
-    '<div class="card"><h2 style="font-size:18px">هل فيه حاجة خاصة بتضايقك وعايزة تشتغلي عليها؟</h2>' +
-    '<p class="muted" style="font-size:13.5px">لو مش عايزة، اقفلي ومش هيفضل أي أثر. لو أيوه، هنسألك كام سؤال ونعملك خطة.</p>' +
+    gm('<div class="card"><h2 style="font-size:18px">هل فيه حاجة خاصة بتضايقك وعايزة تشتغلي عليها؟</h2>') +
+    gm('<p class="muted" style="font-size:13.5px">لو مش عايزة، اقفلي ومش هيفضل أي أثر. لو أيوه، هنسألك كام سؤال ونعملك خطة.</p>') +
     '<div class="col" style="margin-top:12px">' +
-    '<button class="btn" data-a="gate-yes">أيوه، عايزة مساعدة</button>' +
+    gm('<button class="btn" data-a="gate-yes">أيوه، عايزة مساعدة</button>') +
     '<button class="btn ghost" data-a="gate-no">لا، خلاص</button></div></div>' +
     '</main></div>';
 }
@@ -1864,7 +1901,7 @@ function viewRecSetup(){
       return '<button class="chip '+(d.triggers.indexOf(t.id)>=0?'on':'')+'" data-a="rec-ans" data-k="triggers" data-v="'+t.id+'">'+t.label+'</button>';
     }).join('') + '</div></div>';
 
-  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">جربتي تبطلي قبل كده؟</h3><div class="chips">' +
+  h += gm('<div class="card"><h3 style="font-size:16px;margin-bottom:8px">جربتي تبطلي قبل كده؟</h3><div class="chips">') +
     ['جربت وأكملت فترة','جربت ورجعت','ماجربتش'].map(function(v){
       return '<button class="chip '+(d.tried===v?'on':'')+'" data-a="rec-ans" data-k="tried" data-v="'+v+'">'+v+'</button>';
     }).join('') + '</div></div>';
@@ -1879,13 +1916,13 @@ function viewRecSetup(){
       return '<button class="chip '+(d.sleep===v?'on':'')+'" data-a="rec-ans" data-k="sleep" data-v="'+v+'">'+v+'</button>';
     }).join('') + '</div></div>';
 
-  h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">تحبي تبطلي إزاي؟</h3>' +
+  h += gm('<div class="card"><h3 style="font-size:16px;margin-bottom:6px">تحبي تبطلي إزاي؟</h3>') +
     '<p class="muted" style="font-size:12.5px">الطريقتين شغالين. اللي تناسبك هي الصح.</p><div class="col" style="margin-top:10px">' +
     '<button class="opt '+(d.mode==='once'?'on':'')+'" data-a="rec-mode" data-v="once"><span class="dot"></span><span><b>مرة واحدة</b><span>وقفة كاملة من النهارده، مع خطة للأيام الأولى.</span></span></button>' +
     '<button class="opt '+(d.mode==='gradual'?'on':'')+'" data-a="rec-mode" data-v="gradual"><span class="dot"></span><span><b>بالتدريج</b><span>3 أيام في الأسبوع، بعدها يومين، بعدها يوم، وبعدها صفر.</span></span></button>' +
     '</div></div>';
 
-  h += '<button class="btn" data-a="rec-start">اعملي خطتي</button>';
+  h += gm('<button class="btn" data-a="rec-start">اعملي خطتي</button>');
   h += '<button class="btn ghost" style="margin-top:10px" data-a="rec-hide">إخفاء المساحة دي</button>';
   h += '</main></div>';
   return h;
@@ -1945,15 +1982,15 @@ function viewRecDash(){
     }).join('') + '</div>';
 
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">لو جاتك رغبة</h3>' +
-    '<p class="muted" style="font-size:12.5px">الرغبة بتعلى وتنزل في دقايق. مش محتاجة تقاوميها بالسنة، محتاجة تعدّي.</p>' +
+    gm('<p class="muted" style="font-size:12.5px">الرغبة بتعلى وتنزل في دقايق. مش محتاجة تقاوميها بالسنة، محتاجة تعدّي.</p>') +
     '<button class="btn soft" style="margin-top:10px" data-a="rec-urge">فاتحني تمرين 90 ثانية</button></div>';
 
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">سدّ الباب</h3>' +
     '<p class="muted" style="font-size:12.5px">خطوات تمنع المواقع الإباحية على تليفونك نفسه، مجاناً ومن غير تطبيقات مدفوعة.</p>' +
-    '<button class="btn sm ghost" style="margin-top:8px" data-a="block-open">افتحي الخطوات</button></div>';
+    gm('<button class="btn sm ghost" style="margin-top:8px" data-a="block-open">افتحي الخطوات</button></div>');
 
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">يومياتي</h3>' +
-    '<textarea id="rec-note" rows="3" placeholder="اكتبي إيه اللي حصل النهارده وإيه اللي ساعدك"></textarea>' +
+    gm('<textarea id="rec-note" rows="3" placeholder="اكتبي إيه اللي حصل النهارده وإيه اللي ساعدك"></textarea>') +
     '<div class="row" style="margin-top:8px"><button class="btn sm ghost" data-a="rec-savenote">احفظي</button>' +
     '<button class="btn sm ghost" data-a="rec-mic">'+(micOn?'إيقاف التسجيل':'تسجيل صوتي')+'</button></div>' +
     '<div id="mic-box" style="margin-top:10px"></div>' +
@@ -1963,7 +2000,7 @@ function viewRecDash(){
 
   h += privSyncCard();
 
-  h += '<div class="card tight"><p class="muted" style="font-size:12px;margin:0">المساحة دي مش ظاهرة في الشاشة الرئيسية ولا في القوايم. للرجوع ليها في أي وقت: دوسي مطوّل على كلمة «الإصدار» في آخر صفحة «حسابي». لو حسّيتي إنك محتاجة حد متخصص، ده أهم خطوة.</p>' +
+  h += gm('<div class="card tight"><p class="muted" style="font-size:12px;margin:0">المساحة دي مش ظاهرة في الشاشة الرئيسية ولا في القوايم. للرجوع ليها في أي وقت: دوسي مطوّل على كلمة «الإصدار» في آخر صفحة «حسابي». لو حسّيتي إنك محتاجة حد متخصص، ده أهم خطوة.</p>') +
     '</div>';
   h += '</main></div>';
   return h;
@@ -1980,14 +2017,14 @@ function weekOf(dateStr){
 function recTasks(r){
   var t = ['٥ دقايق حركة أو مشي بره الأوضة',
            'شربي ٨ كبايات مية',
-           'اقفلي الموبايل قبل النوم بـ ٣٠ دقيقة'];
+           gm('اقفلي الموبايل قبل النوم بـ ٣٠ دقيقة')];
   var tr = r.answers.triggers || [];
-  if(tr.indexOf('night')>=0) t.push('حطي الموبايل يشحن بره الأوضة');
+  if(tr.indexOf('night')>=0) t.push(gm('حطي الموبايل يشحن بره الأوضة'));
   if(tr.indexOf('social')>=0) t.push('شغّلي تقييد المحتوى الحساس في إعدادات المتصفح');
   if(tr.indexOf('stress')>=0) t.push('تمرين تنفس 4-7-8 مرة الصبح ومرة بالليل');
-  if(tr.indexOf('bored')>=0) t.push('حضّري ليستة ٣ حاجات تعمليها أول ما تحسي بملل');
-  if(tr.indexOf('lonely')>=0) t.push('كلمي حد قريب منك ولو رسالة قصيرة');
-  t.push('اكتبي في اليوميات جملة واحدة عن يومك');
+  if(tr.indexOf('bored')>=0) t.push(gm('حضّري ليستة ٣ حاجات تعمليها أول ما تحسي بملل'));
+  if(tr.indexOf('lonely')>=0) t.push(gm(gm('كلمي حد قريب منك ولو رسالة قصيرة')));
+  t.push(gm('اكتبي في اليوميات جملة واحدة عن يومك'));
   return t;
 }
 
@@ -2015,18 +2052,18 @@ function startCam(){
     camStream = st;
     box.innerHTML = '<video id="cam-v" autoplay playsinline muted style="width:100%;border-radius:16px"></video>' +
       '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">' +
-      '<button class="btn sm" data-a="cam-shot">خدي الصورة</button>' +
-      '<button class="btn sm ghost" data-a="cam-flip">' + (camFacing === 'user' ? 'الكاميرا الخلفية' : 'الكاميرا الأمامية') + '</button>' +
+      gm('<button class="btn sm" data-a="cam-shot">خدي الصورة</button>') +
+      '<button class="btn sm ghost" data-a="cam-flip">' + (camFacing === 'user' ? gm('الكاميرا الخلفية') : 'الكاميرا الأمامية') + '</button>' +
       '<button class="btn sm ghost" data-a="cam-stop">إغلاق الكاميرا</button></div>';
     var v = document.getElementById('cam-v');
     if(v) v.srcObject = st;
   }).catch(function(){
-    box.innerHTML = '<p class="muted" style="font-size:13px">مفيش إذن كاميرا. تقدري تسمحي بيها من إعدادات المتصفح.</p>';
+    box.innerHTML = gm('<p class="muted" style="font-size:13px">مفيش إذن كاميرا. تقدري تسمحي بيها من إعدادات المتصفح.</p>');
   });
 }
 function shootCam(){
   var v = document.getElementById('cam-v');
-  if(!v || !v.videoWidth) { toast('استني لحظة لحد ما الكاميرا تجهز'); return; }
+  if(!v || !v.videoWidth) { toast(gm('استني لحظة لحد ما الكاميرا تجهز')); return; }
   var w = 900, scale = Math.min(1, w / v.videoWidth);
   var c = document.createElement('canvas');
   c.width = Math.round(v.videoWidth*scale); c.height = Math.round(v.videoHeight*scale);
@@ -2061,7 +2098,7 @@ function ppLoad(){
   }).catch(function(){ PP.items = []; PP.err = 'err'; PP.loaded = true; });
 }
 function ppUpload(blob, ext, done){
-  if(!cloudOn() || !SB.user){ toast('محتاجة تكوني داخلة بحساب'); return; }
+  if(!cloudOn() || !SB.user){ toast(gm('محتاجة تكوني داخلة بحساب')); return; }
   PP.busy = true; render();
   var path = ppFolder() + '/' + Date.now() + '.' + (ext || 'jpg');
   var type = ext === 'png' ? 'image/png' : 'image/jpeg';
@@ -2102,7 +2139,7 @@ function ppDeleteAll(){
 function ppPick(input){
   var f = input && input.files && input.files[0];
   if(!f) return;
-  if(f.size > 8 * 1024 * 1024){ toast('الصورة كبيرة، جربي صورة أصغر'); input.value = ''; return; }
+  if(f.size > 8 * 1024 * 1024){ toast(gm('الصورة كبيرة، جربي صورة أصغر')); input.value = ''; return; }
   var ext = /png$/i.test(f.type || '') ? 'png' : 'jpg';
   ppUpload(f, ext, null);
   input.value = '';
@@ -2124,7 +2161,7 @@ function toggleMic(){
     };
     micRec.start();
     render();
-    toast('بنسجل… دوسي تاني لما تخلصي');
+    toast(gm('بنسجل… دوسي تاني لما تخلصي'));
   }).catch(function(){ toast('مفيش إذن مايك'); });
 }
 function stopMic(){
@@ -2176,7 +2213,7 @@ function addWeightValue(v){
 }
 function addWeight(){
   var v = num('w-in');
-  if(!(v>=30 && v<=250)){ toast('اكتبي وزن صح بين 30 و 250'); return; }
+  if(!(v>=30 && v<=250)){ toast(gm('اكتبي وزن صح بين 30 و 250')); return; }
   var today = new Date().toISOString().slice(0,10);
   var date = S.ui.wEdit || today;
   var row = (S.weights || []).filter(function(x){ return x.date === date; })[0];
@@ -2206,7 +2243,7 @@ function addMeasure(){
   ['waist','hips','chest','thigh'].forEach(function(k){
     var v = num('m-'+k); if(v>20 && v<250) m[k]=v;
   });
-  if(!Object.keys(m).length){ toast('اكتبي قياس واحد على الأقل'); return; }
+  if(!Object.keys(m).length){ toast(gm('اكتبي قياس واحد على الأقل')); return; }
   if(row){
     ['waist','hips','chest','thigh'].forEach(function(k){ if(m[k] != null) row[k] = m[k]; });
     save(); render(); toast('القياسات اتعدلت');
@@ -2382,11 +2419,11 @@ function onAction(a, el){
         if(S.recovery.clean.indexOf(dcz)<0) S.recovery.clean.push(dcz);
       }
       S.ui.urging = false; stopUrge(); save(); render();
-      toast(a==='urge-passed' ? 'عدّت. ده انتصار صغير.' : 'معلش. مش نهاية الطريق، كمّلي بكرة.');
+      toast(a==='urge-passed' ? 'عدّت. ده انتصار صغير.' : gm('معلش. مش نهاية الطريق، كمّلي بكرة.'));
       break;
     case 'rec-savenote':
       var txt = val('rec-note');
-      if(!txt){ toast('اكتبي حاجة الأول'); return; }
+      if(!txt){ toast(gm('اكتبي حاجة الأول')); return; }
       S.recovery.notes = S.recovery.notes || [];
       S.recovery.notes.push({date:new Date().toISOString().slice(0,10), text:txt});
       save(); render(); toast('اتحفظت');
@@ -2463,14 +2500,14 @@ function onAction(a, el){
     case 'wk-cond':
       S.workout.condition = el.dataset.v;
       S.workout.note = val('wk-note') || '';
-      if(S.workout.condition === 'yes' && !S.workout.note){ toast('اكتبي حالتك في الخانة الأول'); S.workout.condition = null; render(); return; }
+      if(S.workout.condition === 'yes' && !S.workout.note){ toast(gm('اكتبي حالتك في الخانة الأول')); S.workout.condition = null; render(); return; }
       if(!S.workout.started) S.workout.started = new Date().toISOString();
       save(); render(); break;
     case 'wk-time': S.workout.minutes = +el.dataset.v; save(); render(); break;
     case 'wk-level': S.workout.level = el.dataset.v; save(); render(); break;
     case 'wk-ai':
       if(!S.workout.aiOn){
-        if(confirm('المساعد هيختار ترتيب التمارين من قايمة ثابتة، والأرقام (المجموعات والتكرارات) بتاعتنا مش بتاعته. بياناتك اللي هتتبعت: وزنك ومستواك والوقت. جوجل ممكن تستخدمها في تحسين خدماتها على الخطة المجانية. نكمل؟')){
+        if(confirm(gm('المساعد هيختار ترتيب التمارين من قايمة ثابتة، والأرقام (المجموعات والتكرارات) بتاعتنا مش بتاعته. بياناتك اللي هتتبعت: وزنك ومستواك والوقت. جوجل ممكن تستخدمها في تحسين خدماتها على الخطة المجانية. نكمل؟'))){
           S.workout.aiOn = true; save(); composeWorkout(true); render();
         }
       } else { S.workout.aiOn = false; save(); render(); }
@@ -2533,29 +2570,29 @@ function viewBlock(){
     '<div class="sub">منع المواقع على تليفونك</div></div>' +
     '<main class="wrap" style="padding-top:6px;padding-bottom:40px">';
 
-  h += '<div class="card"><p style="font-size:14px">التطبيق لوحده مش بيقدر يمنع مواقع. اللي بيمنع فعلاً هو تليفونك: لما تحطي له مزوّد DNS بيفلتر، كل المتصفحات والتطبيقات بتمشي عليه، على الواي فاي والبيانات مع بعض. الطريقتين اللي تحت مجانيين.</p></div>';
+  h += gm('<div class="card"><p style="font-size:14px">التطبيق لوحده مش بيقدر يمنع مواقع. اللي بيمنع فعلاً هو تليفونك: لما تحطي له مزوّد DNS بيفلتر، كل المتصفحات والتطبيقات بتمشي عليه، على الواي فاي والبيانات مع بعض. الطريقتين اللي تحت مجانيين.</p></div>');
 
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:4px">الطريقة الأولى: كلاودفلير المجانية</h3>' +
     '<p class="muted" style="font-size:12.5px;margin-bottom:10px">أسهل طريقة: من غير حساب ولا تطبيق. اسمها Cloudflare for Families، وبتحجب المواقع الإباحية والبرامج الضارة.</p>' +
-    step(1, 'افتحي <b>الإعدادات</b> ← <b>الشبكة والإنترنت</b> ← <b>DNS الخاص</b>.<br><span class="muted" style="font-size:12.5px">على شاومي/ريد مي: الإعدادات ← <b>المزيد من خيارات الاتصال</b> (أو «الاتصال والمشاركة») ← DNS الخاص. ولو مش لاقياها، اكتبي <b>Private DNS</b> في خانة البحث جوه الإعدادات.</span>') +
-    step(2, 'اختاري <b>اسم مضيف مزوّد DNS الخاص</b> (Private DNS provider hostname).') +
-    step(3, 'اكتبي الاسم ده بالظبط واحفظي:') + hostRow('family.cloudflare-dns.com') +
-    '<p class="muted" style="font-size:12.5px;margin-top:10px">لو عايزة تحجب البرامج الضارة بس من غير حجب المواقع: <span style="direction:ltr;display:inline-block">security.cloudflare-dns.com</span></p></div>';
+    step(1, gm('افتحي <b>الإعدادات</b> ← <b>الشبكة والإنترنت</b> ← <b>DNS الخاص</b>.<br><span class="muted" style="font-size:12.5px">على شاومي/ريد مي: الإعدادات ← <b>المزيد من خيارات الاتصال</b> (أو «الاتصال والمشاركة») ← DNS الخاص. ولو مش لاقياها، اكتبي <b>Private DNS</b> في خانة البحث جوه الإعدادات.</span>')) +
+    step(2, gm('اختاري <b>اسم مضيف مزوّد DNS الخاص</b> (Private DNS provider hostname).')) +
+    step(3, gm('اكتبي الاسم ده بالظبط واحفظي:')) + hostRow('family.cloudflare-dns.com') +
+    gm('<p class="muted" style="font-size:12.5px;margin-top:10px">لو عايزة تحجب البرامج الضارة بس من غير حجب المواقع: <span style="direction:ltr;display:inline-block">security.cloudflare-dns.com</span></p></div>');
 
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:4px">الطريقة التانية: NextDNS</h3>' +
-    '<p class="muted" style="font-size:12.5px;margin-bottom:10px">لو عايزة تتحكمي أكتر وتشوفي إيه اللي بيتحجب. مجاني لحد 300 ألف استعلام في الشهر، ولو عديتيه الحجب بيقف لحد الشهر الجديد.</p>' +
-    step(1, 'افتحي <b>nextdns.io</b> واعملي حساب مجاني.') +
+    gm('<p class="muted" style="font-size:12.5px;margin-bottom:10px">لو عايزة تتحكمي أكتر وتشوفي إيه اللي بيتحجب. مجاني لحد 300 ألف استعلام في الشهر، ولو عديتيه الحجب بيقف لحد الشهر الجديد.</p>') +
+    step(1, gm('افتحي <b>nextdns.io</b> واعملي حساب مجاني.')) +
     step(2, 'من <b>my.nextdns.io</b> هتلاقي الـ ID بتاع إعدادك، شكله زي <span style="direction:ltr;display:inline-block">1ea589</span>') +
-    step(3, 'في نفس الإعداد: تبويب <b>Parental Control</b> ← تحت <b>Categories</b> دوسي <b>ADD A CATEGORY</b> واختاري <b>Porn</b>. وتقدري كمان تفعّلي <b>SafeSearch</b>، و<b>Block Bypass Methods</b> اللي بيحاول يقفل طرق اللف والدوران زي الـ VPN.') +
-    step(4, 'على التليفون: نفس مسار DNS الخاص اللي فوق. اكتبي الاسم اللي تحت، بعد ما تبدّلي xxxxxx بالـ ID بتاعك (من غير https://):') + hostRow('xxxxxx.dns.nextdns.io') +
+    step(3, gm('في نفس الإعداد: تبويب <b>Parental Control</b> ← تحت <b>Categories</b> دوسي <b>ADD A CATEGORY</b> واختاري <b>Porn</b>. وتقدري كمان تفعّلي <b>SafeSearch</b>، و<b>Block Bypass Methods</b> اللي بيحاول يقفل طرق اللف والدوران زي الـ VPN.')) +
+    step(4, gm('على التليفون: نفس مسار DNS الخاص اللي فوق. اكتبي الاسم اللي تحت، بعد ما تبدّلي xxxxxx بالـ ID بتاعك (من غير https://):')) + hostRow('xxxxxx.dns.nextdns.io') +
     step(5, 'احفظي.') + '</div>';
 
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">لو وقف</h3>' +
     '<div class="list-item"><span style="font-size:13.5px">رسالة «Private DNS server cannot be accessed»: الاسم فيه حرف غلط، أو الشبكة بتمنع الاتصال المشفّر، أو فيه VPN شغال. جرّبي على البيانات بدل الواي فاي، واقفلي الـ VPN.</span></div>' +
     '<div class="list-item"><span style="font-size:13.5px">شغال على الواي فاي وواقف على البيانات (أو العكس): الإعداد واحد للاتنين، فالمشكلة في الشبكة نفسها مش في التليفون.</span></div>' +
-    '<div class="list-item"><span style="font-size:13.5px">رجع «تلقائي» لوحده بعد إعادة التشغيل: ارجعي اكتبي الاسم واحفظي.</span></div>' +
+    gm('<div class="list-item"><span style="font-size:13.5px">رجع «تلقائي» لوحده بعد إعادة التشغيل: ارجعي اكتبي الاسم واحفظي.</span></div>') +
     '<div class="list-item"><span style="font-size:13.5px">مفيش حجب رغم إن الاسم متسجل: بعض التطبيقات (زي يوتيوب) بتستخدم سيرفراتها مش DNS التليفون.</span></div>' +
-    '<div class="list-item"><span style="font-size:13.5px">للتأكد إن التشفير شغال: افتحي <span style="direction:ltr;display:inline-block">1.1.1.1/help</span> وشوفي «DNS over TLS: Yes». وللتحقق من NextDNS: افتحي my.nextdns.io وشوفي إن الجهاز بيستخدم NextDNS.</span></div></div>';
+    gm('<div class="list-item"><span style="font-size:13.5px">للتأكد إن التشفير شغال: افتحي <span style="direction:ltr;display:inline-block">1.1.1.1/help</span> وشوفي «DNS over TLS: Yes». وللتحقق من NextDNS: افتحي my.nextdns.io وشوفي إن الجهاز بيستخدم NextDNS.</span></div></div>');
 
   h += '<div class="card tight"><p class="muted" style="font-size:12.5px;margin:0">ده مش بديل عن إنك تقللي وقتك على الموبايل، بس بيسدّ أسهل باب. ولو الإيد بتتفتح لوحدها، الوسائل دي بتفرق أكتر لما تكون مع حد بتثقيه.</p></div>';
   h += '</main></div>';
@@ -2566,7 +2603,7 @@ function viewBlock(){
 /* ============ أنا في خطر ============ */
 var SAFETY = {
   src: 'الأرقام دي من وزارة الصحة والسكان (100millionseha.eg) ومن مواقع محافظات رسمية، واتأكدنا منها يوم 19 ديسمبر 2026.',
-  msg: 'أنا مش في حالة كويسة دلوقتي ومحتاجة حد. ممكن تكلمني أو تيجي؟'
+  msg: gm('أنا مش في حالة كويسة دلوقتي ومحتاجة حد. ممكن تكلمني أو تيجي؟')
 };
 function isPrivateScreen(){
   return S.ui.screen === 'hidden' || S.ui.screen === 'block' || !!S.ui.urging;
@@ -2590,11 +2627,11 @@ function viewSafety(){
   var on = !!(S.recovery && S.recovery.alertOn);
   var h = '<div class="sheet"><div class="hd"><div class="row between"><h1>أنا في خطر</h1>' +
     '<button class="btn sm ghost" data-a="sos-back">رجوع</button></div>' +
-    '<div class="sub">خطوة واحدة دلوقتي، مش لازم تعملي كل حاجة</div></div>' +
+    gm('<div class="sub">خطوة واحدة دلوقتي، مش لازم تعملي كل حاجة</div></div>') +
     '<main class="wrap" style="padding-top:6px;padding-bottom:40px">';
 
-  h += '<div class="card"><p style="font-size:15.5px;font-weight:700;margin-bottom:6px">انتي مش لوحدك.</p>' +
-    '<p style="font-size:14px;margin:0">اللي بتحسيه دلوقتي صعب، بس مش آخر الطريق. لو فيه خطر على حياتك أو حسّيتي إنك مش قادرة تستني، اتكلمي مع حد حالًا.</p></div>';
+  h += gm('<div class="card"><p style="font-size:15.5px;font-weight:700;margin-bottom:6px">انتي مش لوحدك.</p>') +
+    gm('<p style="font-size:14px;margin:0">اللي بتحسيه دلوقتي صعب، بس مش آخر الطريق. لو فيه خطر على حياتك أو حسّيتي إنك مش قادرة تستني، اتكلمي مع حد حالًا.</p></div>');
 
   h += '<a class="callbtn" href="tel:123"><span><span class="cl">الإسعاف</span>' +
     '<small>لو فيه خطر على حياتك أو على حد حواليك دلوقتي</small></span><span class="cn">123</span></a>';
@@ -2603,7 +2640,7 @@ function viewSafety(){
   h += '<p class="muted" style="font-size:11px;margin:0 0 14px">' + esc(SAFETY.src) + '</p>';
 
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">حد تثقيه</h3>' +
-    '<p class="muted" style="font-size:12.5px">اكتبي اسم ورقم حد تقدر تتكلمي معاه وقت الحاجة. الرقم بيفضل على تليفونك، ومش بيتبعت لحد.</p>' +
+    gm('<p class="muted" style="font-size:12.5px">اكتبي اسم ورقم حد تقدر تتكلمي معاه وقت الحاجة. الرقم بيفضل على تليفونك، ومش بيتبعت لحد.</p>') +
     '<div class="two" style="margin-top:8px"><div class="field"><label>الاسم</label>' +
     '<input id="tr-name" value="' + esc(tr.name || '') + '" placeholder="مثلًا: ماما"/></div>' +
     '<div class="field"><label>الرقم</label>' +
@@ -2614,11 +2651,11 @@ function viewSafety(){
 
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">تنبيه لصاحب التطبيق</h3>' +
     '<div class="sw"><span style="font-size:14px">بلّغيه لما أدوس «أنا في خطر»' +
-    '<small>لو فعّلتيها، أول ما تدوسي الزرار بيوصله تنبيه فيه الوقت بس، عشان يعرف إنك محتاجة حد. مفيش أي تفاصيل تانية بتتبعت.</small></span>' +
+    gm('<small>لو فعّلتيها، أول ما تدوسي الزرار بيوصله تنبيه فيه الوقت بس، عشان يعرف إنك محتاجة حد. مفيش أي تفاصيل تانية بتتبعت.</small></span>') +
     '<button class="tg ' + (on ? 'on' : '') + '" data-a="sos-alert" aria-label="تبديل"></button></div>' +
     '<p class="muted" style="font-size:11.5px;margin:8px 0 0">' +
     (SB.user
-      ? 'الزرار شغال عادي لو قفلتيها. التنبيه بيتبعت من حسابك.'
+      ? gm('الزرار شغال عادي لو قفلتيها. التنبيه بيتبعت من حسابك.')
       : 'التنبيه محتاج تكوني عاملة حساب وداخلة بيه. من غير حساب، الأرقام والرسالة شغالين عادي، بس مفيش تنبيه بيوصل.') +
     '</p></div>';
 
@@ -2635,8 +2672,8 @@ function viewUrge(){
     '<h3 id="urge-ph" style="font-size:18px;margin-top:4px">شهيق</h3>' +
     '<div class="muted" id="urge-sec">90 ثانية</div></div>' +
     '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">وأنتي مستنية</h3>' +
-    '<p style="font-size:14px">قومي من مكانك وغيّريه. اشربي مية. افتحي الباب. كلمي حد. حطي حاجة تسليكي إيديك.</p>' +
-    '<p class="muted" style="font-size:12.5px">مش لازم تحاربي الفكرة، سيبها تعدي وكمّلي اللي كنتي بتعمليه.</p></div>' +
+    gm('<p style="font-size:14px">قومي من مكانك وغيّريه. اشربي مية. افتحي الباب. كلمي حد. حطي حاجة تسليكي إيديك.</p>') +
+    gm('<p class="muted" style="font-size:12.5px">مش لازم تحاربي الفكرة، سيبها تعدي وكمّلي اللي كنتي بتعمليه.</p></div>') +
     '<button class="btn" data-a="urge-passed">عدّت</button>' +
     '<button class="btn ghost" style="margin-top:10px" data-a="urge-happened">حصل</button>' +
     '</main></div>';
@@ -2675,8 +2712,8 @@ function doInstall(){
   }
   if(note){
     note.textContent = (location.protocol === 'file:')
-      ? 'انتي بتفتحي الملف من التليفون على طول، فالتطبيق شغال أوفلاين أصلاً. لو فتحتيه من لينك على النت هتلاقي زرار التثبيت شغال.'
-      : 'افتحي قايمة المتصفح (⋮) واختاري «إضافة إلى الشاشة الرئيسية».';
+      ? gm('انتي بتفتحي الملف من التليفون على طول، فالتطبيق شغال أوفلاين أصلاً. لو فتحتيه من لينك على النت هتلاقي زرار التثبيت شغال.')
+      : gm('افتحي قايمة المتصفح (⋮) واختاري «إضافة إلى الشاشة الرئيسية».');
   }
 }
 function doBackup(){
@@ -2719,7 +2756,7 @@ if(typeof document !== 'undefined'){
     if(!el) return;
     e.preventDefault();
     try{ onAction(el.dataset.a, el); }
-    catch(err){ console.error(err); toast('حصل خطأ بسيط، جربي تاني'); }
+    catch(err){ console.error(err); toast(gm('حصل خطأ بسيط، جربي تاني')); }
   });
 
   var pressT = null, taps = [], pressXY = null;
@@ -2865,92 +2902,92 @@ var FIG = {
   march: {svg: fig(
       '<circle cx="58" cy="20" r="8"/><path d="M58 28v26"/><path d="M58 34l-14 8"/><path d="M58 34l12 8"/>' +
       '<path d="M58 54l-6 38"/><path d="M58 54l14 8v18"/>'),
-    how: ['قفي مستقيمة، إيديك جنبك.', 'ارفعي ركبة لوسط وبدّلي، والإيد بتتحرك مع الخطوة.', 'نفس عادي، متحبسيش.']},
+    how: ['قفي مستقيمة، إيديك جنبك.', gm('ارفعي ركبة لوسط وبدّلي، والإيد بتتحرك مع الخطوة.'), 'نفس عادي، متحبسيش.']},
   shroll: {svg: fig(
       '<circle cx="60" cy="20" r="8"/><path d="M60 28v30"/><path d="M60 36l-16 4"/><path d="M60 36l16 4"/>' +
       '<path d="M60 58l-8 34"/><path d="M60 58l8 34"/>' +
       '<path d="M36 34a14 14 0 0 1 10-10" stroke-dasharray="3 3"/><path d="M84 34a14 14 0 0 0-10-10" stroke-dasharray="3 3"/>'),
-    how: ['قفي وإيديك مرتخية.', 'لفي كتفيك لورا في دايرة بطيئة، وبعدين لقدام.', 'شهيق وإنتي بترفعي الكتف، زفير وإنتي بتنزليه.']},
+    how: ['قفي وإيديك مرتخية.', gm('لفي كتفيك لورا في دايرة بطيئة، وبعدين لقدام.'), gm('شهيق وإنتي بترفعي الكتف، زفير وإنتي بتنزليه.')]},
   kneeup: {svg: fig(
       '<circle cx="58" cy="20" r="8"/><path d="M58 28v26"/><path d="M58 34l-10 12"/><path d="M58 34l10 12"/>' +
       '<path d="M58 54l-6 38"/><path d="M58 54l12 10v14"/>'),
-    how: ['قفي وإيديك على وسطك.', 'ارفعي ركبة ببطء لارتفاع بسيط، وانزليها بنفس البطء.', 'زفير وإنتي بترفعي.']},
+    how: ['قفي وإيديك على وسطك.', gm('ارفعي ركبة ببطء لارتفاع بسيط، وانزليها بنفس البطء.'), gm('زفير وإنتي بترفعي.')]},
   sidebend: {svg: fig(
       '<circle cx="70" cy="22" r="8"/><path d="M66 30l-8 26"/><path d="M62 36l-14 4"/><path d="M64 34l14-14"/>' +
       '<path d="M58 56l-6 36"/><path d="M58 56l10 36"/>'),
-    how: ['قفي، إيد واحدة فوق راسك.', 'ميلي بجسمك لجنب واحد بسيط، وارجعي، وبعدين للجنب التاني.', 'شهيق وإنتي بتميلي، زفير وإنتي بترجعي.']},
+    how: ['قفي، إيد واحدة فوق راسك.', gm('ميلي بجسمك لجنب واحد بسيط، وارجعي، وبعدين للجنب التاني.'), gm('شهيق وإنتي بتميلي، زفير وإنتي بترجعي.')]},
   chair: {svg: fig(
       '<path d="M18 92V58h34" stroke="#E9DCD5"/><path d="M22 58v34" stroke="#E9DCD5"/><path d="M52 58v34" stroke="#E9DCD5"/>' +
       '<circle cx="82" cy="30" r="8"/><path d="M78 38l-8 18"/><path d="M74 44l10 8"/>' +
       '<path d="M70 56l-14 4"/><path d="M56 60v30"/>'),
-    how: ['قفي قدام كرسي وضهرك ليه، ورجليك بعرض الحوض.', 'اتني ركبك وارفعي الحوض لورا كأنك هتقعي على الكرسي، وارجعي بالراحة.', 'زفير وإنتي بتنزلي، شهيق وإنتي بترجعي.']},
+    how: ['قفي قدام كرسي وضهرك ليه، ورجليك بعرض الحوض.', gm('اتني ركبك وارفعي الحوض لورا كأنك هتقعي على الكرسي، وارجعي بالراحة.'), gm('زفير وإنتي بتنزلي، شهيق وإنتي بترجعي.')]},
   bridge: {svg: fig(
       '<circle cx="26" cy="66" r="8"/><path d="M34 66h26l12-16"/><path d="M70 50l16 18"/><path d="M86 68v22"/>' +
       '<path d="M40 68l-6 20"/>'),
-    how: ['استلقي على ضهرك، ركبك مثنية ورجلك على الأرض.', 'ارفعي الحوض لفوق وشدّي وسطك، وعدّي ثانية، وانزلي ببطء.', 'زفير وإنتي بترفعي.']},
+    how: ['استلقي على ضهرك، ركبك مثنية ورجلك على الأرض.', gm('ارفعي الحوض لفوق وشدّي وسطك، وعدّي ثانية، وانزلي ببطء.'), gm('زفير وإنتي بترفعي.')]},
   wallpush: {svg: fig(
       '<path d="M100 12v78" stroke="#E9DCD5"/>' +
       '<circle cx="56" cy="30" r="8"/><path d="M56 38l6 30"/><path d="M58 42l30-6"/><path d="M58 44l30 0"/>' +
       '<path d="M62 68l-10 22"/><path d="M62 68l12 22"/>'),
-    how: ['قفي على بعد خطوة من الحيطة وإيديك على الحيطة بعرض كتفك.', 'اتني كوعك ببطء وقرّبي جسمك من الحيطة، وادفعي ترجعي.', 'شهيق وإنتي بتقربي، زفير وإنتي بتدفعي.']},
+    how: ['قفي على بعد خطوة من الحيطة وإيديك على الحيطة بعرض كتفك.', gm('اتني كوعك ببطء وقرّبي جسمك من الحيطة، وادفعي ترجعي.'), gm('شهيق وإنتي بتقربي، زفير وإنتي بتدفعي.')]},
   squat: {svg: fig(
       '<circle cx="56" cy="24" r="8"/><path d="M56 32l-2 22"/><path d="M54 36l-16 8"/><path d="M54 36l14 10"/>' +
       '<path d="M54 54l-16 4l-2 34"/><path d="M54 54l10 10l2 28"/>'),
-    how: ['قفي ورجليك بعرض الحوض وإيديك لقدام.', 'اتني ركبك لورا كأنك بتقعدي، وخلي ضهرك مستقيم، وارجعي.', 'زفير وإنتي بتنزلي.']},
+    how: ['قفي ورجليك بعرض الحوض وإيديك لقدام.', gm('اتني ركبك لورا كأنك بتقعدي، وخلي ضهرك مستقيم، وارجعي.'), gm('زفير وإنتي بتنزلي.')]},
   lunge: {svg: fig(
       '<circle cx="58" cy="20" r="8"/><path d="M58 28v28"/><path d="M58 34l-12 10"/><path d="M58 34l12 10"/>' +
       '<path d="M58 56l-20 8v28"/><path d="M58 56l14 24v12"/>'),
-    how: ['قفي وخذي خطوة واسعة لقدام.', 'اتني الركبة اللي قدام وانزلي ببطء، والركبة التانية ورا، وارجعي.', 'شهيق وإنتي بتنزلي.']},
+    how: ['قفي وخذي خطوة واسعة لقدام.', gm('اتني الركبة اللي قدام وانزلي ببطء، والركبة التانية ورا، وارجعي.'), gm('شهيق وإنتي بتنزلي.')]},
   step: {svg: fig(
       '<path d="M62 92V70h42v22" stroke="#E9DCD5"/>' +
       '<circle cx="32" cy="24" r="8"/><path d="M32 32v28"/><path d="M32 40l-10 10"/><path d="M32 40l10 10"/>' +
       '<path d="M32 60l-6 32"/><path d="M32 60l16 6l10 2"/>'),
-    how: ['قفي قدام درجة واحدة ثابتة.', 'اطلعي برجل واحدة وحطيها كاملة، وارتفعي، وبعدين انزلي بنفس الرجل.', 'زفير وإنتي بتطلعي.']},
+    how: ['قفي قدام درجة واحدة ثابتة.', gm('اطلعي برجل واحدة وحطيها كاملة، وارتفعي، وبعدين انزلي بنفس الرجل.'), gm('زفير وإنتي بتطلعي.')]},
   plank: {svg: fig(
       '<circle cx="26" cy="56" r="7"/><path d="M33 58l40 14"/><path d="M73 72l22 16"/><path d="M35 60l-8 30"/><path d="M27 90h14"/>'),
-    how: ['اتكئي على كوعك ورجلك على الأرض.', 'ارفعي جسمك في خط مستقيم من راسك لرجلك، وشدّي وسطك.', 'نفس هادي، ومتحبسيش نفسك.']},
+    how: ['اتكئي على كوعك ورجلك على الأرض.', gm('ارفعي جسمك في خط مستقيم من راسك لرجلك، وشدّي وسطك.'), gm('نفس هادي، ومتحبسيش نفسك.')]},
   sideplank: {svg: fig(
       '<circle cx="28" cy="40" r="7"/><path d="M35 44l34 24"/><path d="M69 68l22 20"/><path d="M37 46l-10 22"/><path d="M27 68h14"/>'),
-    how: ['اتكئي على كوعك على جنبك، وجنبك على الأرض.', 'ارفعي حوضك لفوق وجسمك في خط واحد، واستني شوية.', 'نفس عادي من غير حبس.']},
+    how: ['اتكئي على كوعك على جنبك، وجنبك على الأرض.', gm('ارفعي حوضك لفوق وجسمك في خط واحد، واستني شوية.'), 'نفس عادي من غير حبس.']},
   mtn: {svg: fig(
       '<circle cx="24" cy="56" r="7"/><path d="M31 58l36 12"/><path d="M67 70l24 18"/><path d="M33 60l-8 30"/><path d="M25 90h14"/><path d="M67 70l-6 18"/>'),
-    how: ['خدي وضع البلانك على إيدك.', 'قرّبي ركبة واحدة لناحية صدرك، وارجعيها، وبدّلي بالراحة.', 'زفير وإنتي بتقرّبي الركبة.']},
+    how: [gm('خدي وضع البلانك على إيدك.'), gm('قرّبي ركبة واحدة لناحية صدرك، وارجعيها، وبدّلي بالراحة.'), gm('زفير وإنتي بتقرّبي الركبة.')]},
   jack: {svg: fig(
       '<circle cx="60" cy="20" r="8"/><path d="M60 28v28"/><path d="M60 34l-18-14"/><path d="M60 34l18-14"/>' +
       '<path d="M60 56l-16 34"/><path d="M60 56l16 34"/>'),
-    how: ['قفي وإيديك جنبك.', 'افتحي رجليك وارفعي إيديك فوق في نفس الوقت، وارجعي. لو ركبتك وجعها، بدّليها بمشي في المكان.', 'نفس منتظم، متجهديش نفسك.']},
+    how: ['قفي وإيديك جنبك.', gm('افتحي رجليك وارفعي إيديك فوق في نفس الوقت، وارجعي. لو ركبتك وجعها، بدّليها بمشي في المكان.'), gm('نفس منتظم، متجهديش نفسك.')]},
   deadbug: {svg: fig(
       '<circle cx="24" cy="70" r="7"/><path d="M31 70h30"/><path d="M61 70l14-16"/><path d="M61 70l24 16"/><path d="M38 68l-4-18"/>'),
-    how: ['استلقي على ضهرك وإيديك ورجلك مرفوعين.', 'نزّلي إيد ورجل معاكسين ببطء من غير ما وسطك يترفع، وارجعي، وبدّلي.', 'زفير وإنتي بتنزلي.']},
+    how: ['استلقي على ضهرك وإيديك ورجلك مرفوعين.', gm('نزّلي إيد ورجل معاكسين ببطء من غير ما وسطك يترفع، وارجعي، وبدّلي.'), gm('زفير وإنتي بتنزلي.')]},
   birddog: {svg: fig(
       '<circle cx="44" cy="46" r="7"/><path d="M50 50l20 6"/><path d="M70 56l6 34"/><path d="M50 52l-6 32"/>' +
       '<path d="M50 50l-22-14"/><path d="M70 56l24-8"/>'),
-    how: ['اتكئي على إيدك وركبك.', 'مدّي إيد قدام ورجل معاكسة لورا في خط واحد، وارجعي بالراحة.', 'شهيق وإنتي بتمدّي، زفير وإنتي بترجعي.']},
+    how: ['اتكئي على إيدك وركبك.', gm('مدّي إيد قدام ورجل معاكسة لورا في خط واحد، وارجعي بالراحة.'), gm('شهيق وإنتي بتمدّي، زفير وإنتي بترجعي.')]},
   legraise: {svg: fig(
       '<circle cx="22" cy="74" r="7"/><path d="M29 74h32"/><path d="M61 74l10-40"/><path d="M38 72l-6 14"/>'),
-    how: ['استلقي على ضهرك وإيديك جنبك.', 'ارفعي رجلك لفوق ببطء (اثني ركبتك لو تقيل)، وانزليها من غير ما تلمسي الأرض بسرعة.', 'زفير وإنتي بترفعي.']},
+    how: ['استلقي على ضهرك وإيديك جنبك.', gm('ارفعي رجلك لفوق ببطء (اثني ركبتك لو تقيل)، وانزليها من غير ما تلمسي الأرض بسرعة.'), gm('زفير وإنتي بترفعي.')]},
   crunch: {svg: fig(
       '<circle cx="34" cy="62" r="7"/><path d="M40 66l22 8"/><path d="M62 74l16-8"/><path d="M78 66l-2 24"/>' +
       '<path d="M62 74l10 16"/><path d="M42 62l10-12"/>'),
-    how: ['استلقي وركبك مثنية وإيديك عند صدرك.', 'ارفعي كتفك بسيط لفوق من غير ما تشدي رقبتك، وارجعي.', 'زفير وإنتي بترفعي.']},
+    how: ['استلقي وركبك مثنية وإيديك عند صدرك.', gm('ارفعي كتفك بسيط لفوق من غير ما تشدي رقبتك، وارجعي.'), gm('زفير وإنتي بترفعي.')]},
   hipflex: {svg: fig(
       '<circle cx="56" cy="20" r="8"/><path d="M56 28v30"/><path d="M56 36l-8 12"/><path d="M56 36l10 10"/>' +
       '<path d="M56 58l-6 34"/><path d="M56 58l16 18"/><path d="M72 76l-10 12"/>'),
-    how: ['قفي وامسكي رجلك من ورا عند الكعب.', 'قرّبي كعبك من ضهرك براحة لحد ما تحسي بشد بسيط، واستني.', 'نفس هادي، وشدي بسيط مش قوي.']},
+    how: ['قفي وامسكي رجلك من ورا عند الكعب.', gm('قرّبي كعبك من ضهرك براحة لحد ما تحسي بشد بسيط، واستني.'), 'نفس هادي، وشدي بسيط مش قوي.']},
   chest: {svg: fig(
       '<path d="M100 12v78" stroke="#E9DCD5"/>' +
       '<circle cx="52" cy="26" r="8"/><path d="M52 34v28"/><path d="M52 42l40-4"/>' +
       '<path d="M52 62l-10 30"/><path d="M52 62l10 30"/>'),
-    how: ['قفي جانب الحيطة وحطي إيدك على الحيطة.', 'لفي جسمك للجهة التانية لحد ما تحسي بشد في صدرك، واستني.', 'شهيق وإنتي بتلفي، زفير وإنتي بترجعي.']},
+    how: [gm('قفي جانب الحيطة وحطي إيدك على الحيطة.'), gm('لفي جسمك للجهة التانية لحد ما تحسي بشد في صدرك، واستني.'), gm('شهيق وإنتي بتلفي، زفير وإنتي بترجعي.')]},
   breath: {svg: fig(
       '<circle cx="56" cy="28" r="8"/><path d="M56 36v26"/><path d="M56 42l-14 8"/><path d="M56 42l14 8"/>' +
       '<path d="M42 50l10 10"/><path d="M70 50l-10 10"/><path d="M56 62l-8 6"/><path d="M56 62l8 6"/><path d="M44 70h24"/>'),
-    how: ['اقعدي مرتاحة وإيديك على بطنك.', 'شهيق من منخيرك ٤ ثواني، احبسي ٧، وازفري من بقك ٨.', 'كرري ٤ مرات. ده أسرع حاجة تهدي بيها نفسك.']},
+    how: [gm('اقعدي مرتاحة وإيديك على بطنك.'), 'شهيق من منخيرك ٤ ثواني، احبسي ٧، وازفري من بقك ٨.', gm('كرري ٤ مرات. ده أسرع حاجة تهدي بيها نفسك.')]},
   calf: {svg: fig(
       '<path d="M100 12v78" stroke="#E9DCD5"/>' +
       '<circle cx="52" cy="28" r="8"/><path d="M52 36l-2 26"/><path d="M50 42l34 0"/>' +
       '<path d="M50 62l-12 30"/><path d="M50 62l22 28"/>'),
-    how: ['حطي إيديك على الحيطة وخذي رجل واحدة لورا.', 'دوّسي بكعب الرجل اللي ورا على الأرض واتني الرجل اللي قدام، لحد ما تحسي بشد في السمانة.', 'نفس عادي، ٢٠ ثانية لكل رجل.']}
+    how: [gm('حطي إيديك على الحيطة وخذي رجل واحدة لورا.'), gm('دوّسي بكعب الرجل اللي ورا على الأرض واتني الرجل اللي قدام، لحد ما تحسي بشد في السمانة.'), 'نفس عادي، ٢٠ ثانية لكل رجل.']}
 };
 
 var P = {
@@ -3095,10 +3132,10 @@ function viewExercise(){
     '<main class="wrap" style="padding-top:6px;padding-bottom:40px">';
   if(has3d(id)){
     h += '<div class="card" style="background:#FFFDFC;padding:8px"><div class="fx3d" data-ex3d="' + esc(id) + '"></div></div>' +
-      '<p class="muted" style="font-size:11px;margin:-6px 0 12px;text-align:center">مجسّم متحرك — الحركة اللي بتعمليها بالظبط</p>';
+      gm('<p class="muted" style="font-size:11px;margin:-6px 0 12px;text-align:center">مجسّم متحرك — الحركة اللي بتعمليها بالظبط</p>');
   } else if(f2){
     h += '<div class="card" style="background:#FFFDFC;padding:10px 8px">' + f2 + '</div>' +
-      '<p class="muted" style="font-size:11px;margin:-6px 0 12px;text-align:center">رسم توضيحي متحرك — الحركة اللي بتعمليها بالظبط</p>';
+      gm('<p class="muted" style="font-size:11px;margin:-6px 0 12px;text-align:center">رسم توضيحي متحرك — الحركة اللي بتعمليها بالظبط</p>');
   } else if(CLIP[id]){
     h += '<div class="card" style="background:#FFFDFC;padding:8px">' +
       '<img class="demo" src="' + CLIP[id] + '" alt="' + esc(e.n) + '"/></div>' +
@@ -3121,9 +3158,9 @@ function viewExercise(){
       '<p class="muted" style="font-size:11px;margin:0 0 12px;text-align:center">رسم توضيحي متحرك — مفيش فيديو مرخّص للحركة دي</p>';
   }
   h += '<div class="card">' +
-    '<div class="list-item" style="display:block"><div class="muted" style="font-size:12.5px;margin-bottom:2px">الوقفة</div><div style="font-size:14px">' + f.how[0] + '</div></div>' +
-    '<div class="list-item" style="display:block"><div class="muted" style="font-size:12.5px;margin-bottom:2px">الحركة</div><div style="font-size:14px">' + f.how[1] + '</div></div>' +
-    '<div class="list-item" style="display:block"><div class="muted" style="font-size:12.5px;margin-bottom:2px">النفس</div><div style="font-size:14px">' + f.how[2] + '</div></div>' +
+    '<div class="list-item" style="display:block"><div class="muted" style="font-size:12.5px;margin-bottom:2px">الوقفة</div><div style="font-size:14px">' + gm(f.how[0]) + '</div></div>' +
+    '<div class="list-item" style="display:block"><div class="muted" style="font-size:12.5px;margin-bottom:2px">الحركة</div><div style="font-size:14px">' + gm(f.how[1]) + '</div></div>' +
+    '<div class="list-item" style="display:block"><div class="muted" style="font-size:12.5px;margin-bottom:2px">النفس</div><div style="font-size:14px">' + gm(f.how[2]) + '</div></div>' +
     '</div>';
   h += '<div class="card tight"><p class="muted" style="font-size:12.5px;margin:0">' + e.note + '</p></div>';
   h += '<button class="btn ghost" data-a="ex-back">رجعت للجلسة</button>';
@@ -3137,8 +3174,8 @@ var EX = [
   {id:'shroll',  n:'لف الكتفين',          k:'warm', low:true,  unit:'reps', note:'لفة لقدام ولفة لورا'},
   {id:'kneeup',  n:'رفع الركبة ببطء',      k:'warm', low:true,  unit:'reps', note:'من غير قفز'},
   {id:'sidebend',n:'ميلان الجنب',          k:'warm', low:true,  unit:'reps', note:'ميل بسيط يمين وشمال'},
-  {id:'chair',   n:'سكوات على كرسي',       k:'main', low:true,  unit:'reps', note:'اقعدي واقفي بالراحة'},
-  {id:'bridge',  n:'رفع الحوض',            k:'main', low:true,  unit:'reps', note:'اضغطي على الحوض فوق'},
+  {id:'chair',   n:'سكوات على كرسي',       k:'main', low:true,  unit:'reps', note:gm('اقعدي واقفي بالراحة')},
+  {id:'bridge',  n:'رفع الحوض',            k:'main', low:true,  unit:'reps', note:gm('اضغطي على الحوض فوق')},
   {id:'wallpush',n:'دفع على الحيطة',       k:'main', low:true,  unit:'reps', note:'جسمك مشدود زي لوح'},
   {id:'squat',   n:'سكوات عادي',           k:'main', low:false, unit:'reps', note:'ركبتك في اتجاه رجلك'},
   {id:'lunge',   n:'لانجز ثابت',           k:'main', low:true,  unit:'reps', note:'خطوة واسعة واتزني ببطء'},
@@ -3275,7 +3312,7 @@ function workoutDone(){
 function viewWorkoutGate(){
   return '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">قبل ما نبدأ</h3>' +
     '<p style="font-size:14px">عندك أي حالة صحية أو إصابة تخلّي الحركة خطر عليك؟ (قلب، ضغط، ركبة، ضهر، حمل، دوار)</p>' +
-    '<textarea id="wk-note" rows="2" placeholder="لو أيوه اكتبي إيه هي" style="margin-top:8px"></textarea>' +
+    gm('<textarea id="wk-note" rows="2" placeholder="لو أيوه اكتبي إيه هي" style="margin-top:8px"></textarea>') +
     '<div class="col" style="margin-top:10px">' +
     '<button class="opt" data-a="wk-cond" data-v="no"><span class="dot"></span><span><b>لا، مفيش حاجة</b><span>نبدأ بجلسة عادية سهلة.</span></span></button>' +
     '<button class="opt" data-a="wk-cond" data-v="yes"><span class="dot"></span><span><b>أيوه، عندي حالة</b><span>هنجهز جلسة خفيفة وآمنة، والأفضل تسألي دكتور الأول.</span></span></button>' +
@@ -3301,7 +3338,7 @@ function viewWorkout(){
     }).join('') + '</div></div>';
 
   if(w.condition === 'yes'){
-    h += '<div class="card tight"><p class="muted" style="font-size:12.5px;margin:0">عاملة حساب حالتك: الجلسة كلها خفيفة على المفاصل ومن غير قفز. لو حسيتي بأي ألم، وقفي فورًا.</p></div>';
+    h += gm('<div class="card tight"><p class="muted" style="font-size:12.5px;margin:0">عاملة حساب حالتك: الجلسة كلها خفيفة على المفاصل ومن غير قفز. لو حسيتي بأي ألم، وقفي فورًا.</p></div>');
   }
 
   h += '<div class="card"><div class="row between"><h3 style="font-size:16px">' + esc(sess.title) + '</h3>' +
@@ -3730,7 +3767,7 @@ if(typeof window !== 'undefined'){
 function doAuth(){
   if(!cloudOn()){ toast('الحساب مش متاح في النسخة دي'); return; }
   var mail = val('a-mail'), pass = val('a-pass'), nm = val('a-name');
-  if(!mail || mail.indexOf('@') < 0){ toast('اكتبي إيميل صح'); return; }
+  if(!mail || mail.indexOf('@') < 0){ toast(gm('اكتبي إيميل صح')); return; }
   if(!pass || pass.length < 6){ toast('كلمة السر 6 حروف على الأقل'); return; }
   var up = S.ui.authMode === 'up';
   toast(up ? 'بنجهز حسابك…' : 'بندخل…');
@@ -3761,7 +3798,7 @@ function doAuth(){
   .catch(function(e){
     var m = String((e && e.message) || '');
     toast(m === 'disabled'
-      ? 'الحساب ده متوقف. كلمي المشرف.'
+      ? gm('الحساب ده متوقف. كلمي المشرف.')
       : (m === 'confirm'
         ? 'الحساب اتعمل بس محتاج تأكيد الإيميل، وده مش شغال دلوقتي'
         : 'مش عارف أدخلك. اتأكدي من الإيميل وكلمة السر'));
@@ -3775,7 +3812,7 @@ function doSignOut(){
 }
 function doDeleteAccount(){
   if(!SB.user){ toast('مفيش حساب'); return; }
-  if(!confirm('ده هيمسح حسابك وكل بياناتك من السيرفر. متأكدة؟')) return;
+  if(!confirm(gm('ده هيمسح حسابك وكل بياناتك من السيرفر. متأكدة؟'))) return;
   if(!confirm('آخر تأكيد: الحذف مش بيرجع. نكمل؟')) return;
   sb().then(function(c){ return c.rpc('delete_my_account'); }).then(function(res){
     if(res.error) throw res.error;
@@ -3880,7 +3917,7 @@ function viewAuth(){
     (up ? '<label class="muted" style="font-size:12.5px">الاسم</label><input id="a-name" autocomplete="name" style="margin:4px 0 10px"/>' : '') +
     '<label class="muted" style="font-size:12.5px">الإيميل</label><input id="a-mail" type="email" inputmode="email" autocomplete="email" dir="ltr" style="margin:4px 0 10px"/>' +
     '<label class="muted" style="font-size:12.5px">كلمة السر</label><input id="a-pass" type="password" autocomplete="' + (up ? 'new-password' : 'current-password') + '" dir="ltr" style="margin:4px 0 12px"/>' +
-    '<button class="btn" data-a="auth-go">' + (up ? 'اعملي الحساب' : 'دخول') + '</button>' +
+    '<button class="btn" data-a="auth-go">' + (up ? gm('اعملي الحساب') : 'دخول') + '</button>' +
     (up ? '' : '<p style="margin:2px 0 10px"><button class="btn ghost" data-a="pw-forgot" style="padding:0;border:0;background:none;color:#B4463F;font-size:12.5px">نسيت كلمة السر</button></p>') +
     '<button class="btn ghost" style="margin-top:10px" data-a="auth-mode" data-v="' + (up ? 'in' : 'up') + '">' +
     (up ? 'عندي حساب بالفعل' : 'معنديش حساب') + '</button>' +
@@ -3890,7 +3927,7 @@ function viewAuth(){
 }
 /* ============ كلمة سر جديدة بعد لينك الإيميل ============ */
 function viewNewPass(){
-  return '<div class="sheet"><div class="hd"><h1>كلمة سر جديدة</h1><div class="sub">اختاري كلمة سر جديدة لحسابك</div></div>' +
+  return gm('<div class="sheet"><div class="hd"><h1>كلمة سر جديدة</h1><div class="sub">اختاري كلمة سر جديدة لحسابك</div></div>') +
     '<main class="wrap" style="padding-top:6px;padding-bottom:30px">' +
     '<div class="card">' +
     '<label class="muted" style="font-size:12.5px">كلمة السر الجديدة</label>' +
@@ -3907,11 +3944,11 @@ function resetRedirect(){
 function doForgotPassword(){
   var mail = val('a-mail');
   if(!mail || mail.indexOf('@') < 0){
-    mail = (window.prompt('اكتبي إيميلك') || '').trim();
+    mail = (window.prompt(gm('اكتبي إيميلك')) || '').trim();
   }
   /* نفس الرسالة بالظبط سواء الإيميل متسجل أو لأ */
   var same = 'لو الإيميل ده متسجل عندنا، هيوصلك لينك تغيّري بيه كلمة السر.';
-  if(!mail || mail.indexOf('@') < 0){ toast('اكتبي إيميل صح'); return; }
+  if(!mail || mail.indexOf('@') < 0){ toast(gm('اكتبي إيميل صح')); return; }
   sb().then(function(c){
     return c.auth.resetPasswordForEmail(mail, {redirectTo: resetRedirect()});
   }).then(function(){ toast(same); })
@@ -3932,10 +3969,10 @@ function privSyncCard(){
   var h = '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">الخصوصية</h3>';
   if(!SB.user){
     h += '<p class="muted" style="font-size:12.5px">اللي هنا محفوظ على حسابك على السيرفر زي باقي بياناتك.</p>' +
-      '<button class="btn sm ghost" style="margin-top:8px" data-a="auth-open" data-v="up">اعملي حساب</button></div>';
+      gm('<button class="btn sm ghost" style="margin-top:8px" data-a="auth-open" data-v="up">اعملي حساب</button></div>');
     return h;
   }
-  h += '<p class="muted" style="font-size:12px">الجزء الخاص بيتحفظ على حسابك على السيرفر زي بقية بياناتك، عشان تقدري ترجعيه من أي جهاز.</p>';
+  h += gm('<p class="muted" style="font-size:12px">الجزء الخاص بيتحفظ على حسابك على السيرفر زي بقية بياناتك، عشان تقدري ترجعيه من أي جهاز.</p>');
   h += '<p class="muted" style="font-size:11.5px;margin-top:8px">اليوميات بتتخزن على حسابك زي بقية البيانات.</p></div>';
   return h;
 }
@@ -4260,7 +4297,7 @@ function viewAdminLogs(){
 }
 function admCreateAccount(){
   var em = val('new-email'), nm = val('new-name');
-  if(!em || em.indexOf('@') < 2){ toast('اكتبي إيميل صح'); return; }
+  if(!em || em.indexOf('@') < 2){ toast(gm('اكتبي إيميل صح')); return; }
   ADM.busy = true; ADM.made = null; render();
   sb().then(function(c){
     return c.functions.invoke('admin', {body:{action:'create_user', email: em, name: nm}});
@@ -4276,7 +4313,7 @@ function admCreateAccount(){
 }
 function admSendMsg(){
   var id = ADM.sel, txt = val('adm-msg');
-  if(!id || !txt){ toast('اكتبي الرسالة الأول'); return; }
+  if(!id || !txt){ toast(gm('اكتبي الرسالة الأول')); return; }
   ADM.busy = true; render();
   sb().then(function(c){
     return c.from('app_messages').insert({user_id:id, body: String(txt).slice(0, 600), created_by: SB.user.id});
@@ -4571,7 +4608,7 @@ function viewAdmin(){
       h += admSec('رسايل للحساب', (d.msgs || []).length, msgRows, 'مفيش رسايل مبعوتة للحساب ده.');
       h += '<div class="card" style="margin-top:10px"><b style="font-size:14px">ابعت رسالة</b>' +
         '<div class="field" style="margin-top:6px"><label>تظهر لها جوه التطبيق</label>' +
-        '<textarea id="adm-msg" rows="2" placeholder="اكتبي رسالة قصيرة…"></textarea></div>' +
+        gm('<textarea id="adm-msg" rows="2" placeholder="اكتبي رسالة قصيرة…"></textarea></div>') +
         '<button class="btn sm" data-a="adm-msg-send">' + (ADM.busy ? 'ببعت…' : 'ابعت الرسالة') + '</button></div>';
 
       var pv = d.priv, pdays = d.pdays || [];
@@ -4662,15 +4699,15 @@ var WK_AI = {busy:false, err:''};
 
 function parseCard(){
   if(!cloudOn()) return '';
-  var h = '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">أو اكتبي حالتك بكلامك</h3>' +
-    '<p class="muted" style="font-size:12.5px">اكتبي أو قولي بالعامية: سنك، طولك، وزنك، عايزة توصلي لإيه، وأكل بتحبيه أو ما بتحبيهوش أو عندك حساسية منه. هنرتّبها في الخانات وتشوفيها قبل ما تتحفظ.</p>' +
-    '<textarea id="p-in" rows="4" placeholder="مثال: عندي 24 سنة، طولي 165، وزني 72، عايزة أخس شوية، بحب الفراخ والرز، وما بحبش السمك، وعندي حساسية من المكسرات">' + esc(PARSE.text) + '</textarea>' +
+  var h = gm('<div class="card"><h3 style="font-size:16px;margin-bottom:6px">أو اكتبي حالتك بكلامك</h3>') +
+    gm('<p class="muted" style="font-size:12.5px">اكتبي أو قولي بالعامية: سنك، طولك، وزنك، عايزة توصلي لإيه، وأكل بتحبيه أو ما بتحبيهوش أو عندك حساسية منه. هنرتّبها في الخانات وتشوفيها قبل ما تتحفظ.</p>') +
+    gm('<textarea id="p-in" rows="4" placeholder="مثال: عندي 24 سنة، طولي 165، وزني 72، عايزة أخس شوية، بحب الفراخ والرز، وما بحبش السمك، وعندي حساسية من المكسرات">') + esc(PARSE.text) + '</textarea>' +
     '<div class="row" style="margin-top:8px">' +
       '<button class="btn sm" data-a="parse-go">' + (PARSE.busy ? 'بقرا كلامك…' : 'رتّبيها لي') + '</button>' +
-      '<button class="btn sm ghost" data-a="parse-mic">' + (PARSE.listening ? 'إيقاف' : 'قوليها بصوتك') + '</button>' +
+      '<button class="btn sm ghost" data-a="parse-mic">' + (PARSE.listening ? 'إيقاف' : gm('قوليها بصوتك')) + '</button>' +
     '</div>' +
     (PARSE.err ? '<p class="muted" style="font-size:12.5px;margin-top:8px">' + esc(PARSE.err) + '</p>' : '') +
-    '<p class="muted" style="font-size:11px;margin-top:8px">الترتيب بيستخدم مساعد ذكاء اصطناعي: الكلام اللي بتكتبيه بيتبعت لجوجل عشان يترتب، وعلى الخطة المجانية جوجل ممكن تستخدمه في تحسين خدماتها. لو مش مرتاحة، اكتبي في الخانات بنفسك.</p></div>';
+    gm('<p class="muted" style="font-size:11px;margin-top:8px">الترتيب بيستخدم مساعد ذكاء اصطناعي: الكلام اللي بتكتبيه بيتبعت لجوجل عشان يترتب، وعلى الخطة المجانية جوجل ممكن تستخدمه في تحسين خدماتها. لو مش مرتاحة، اكتبي في الخانات بنفسك.</p></div>');
   return h;
 }
 
@@ -4708,7 +4745,7 @@ function cleanParsed(p){
 function parseGo(){
   if(!cloudOn()){ toast('مش متاح في النسخة دي'); return; }
   var txt = val('p-in') || PARSE.text;
-  if(!txt || txt.length < 6){ toast('اكتبي كام كلمة عنك الأول'); return; }
+  if(!txt || txt.length < 6){ toast(gm('اكتبي كام كلمة عنك الأول')); return; }
   PARSE.text = txt; PARSE.busy = true; PARSE.err = ''; render();
   sb().then(function(c){
     return c.functions.invoke('ai', {body:{mode:'parse', text:txt, vocab:parseVocab()}});
@@ -4721,13 +4758,13 @@ function parseGo(){
     PARSE.busy = false; save(); render();
   }).catch(function(){
     PARSE.busy = false;
-    PARSE.err = 'مش قادر أرتّبها دلوقتي. اكتبي في الخانات تحت، أو جربي تاني.';
+    PARSE.err = gm('مش قادر أرتّبها دلوقتي. اكتبي في الخانات تحت، أو جربي تاني.');
     render();
   });
 }
 function startParseMic(){
   var W = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!W){ toast('الصوت مش مدعوم في المتصفح ده، اكتبي عادي'); return; }
+  if(!W){ toast(gm('الصوت مش مدعوم في المتصفح ده، اكتبي عادي')); return; }
   if(PARSE.listening && PARSE.rec){ try{ PARSE.rec.stop(); }catch(e){} return; }
   var rec = new W();
   PARSE.rec = rec; PARSE.listening = true; PARSE.err = '';
@@ -4740,7 +4777,7 @@ function startParseMic(){
     if(box) box.value = t;
   };
   rec.onend = function(){ PARSE.listening = false; render(); };
-  rec.onerror = function(){ PARSE.listening = false; render(); toast('مش سامع، جربي تاني أو اكتبي'); };
+  rec.onerror = function(){ PARSE.listening = false; render(); toast(gm('مش سامع، جربي تاني أو اكتبي')); };
   try{ rec.start(); render(); }catch(e){ PARSE.listening = false; render(); }
 }
 function labelOf(list, id){
@@ -4749,7 +4786,7 @@ function labelOf(list, id){
 }
 function viewParse(){
   var p = S.ui.parsed || {};
-  var h = '<div class="sheet"><div class="hd"><div class="row between"><h1>راجعي أرقامك</h1>' +
+  var h = gm('<div class="sheet"><div class="hd"><div class="row between"><h1>راجعي أرقامك</h1>') +
     '<button class="btn sm ghost" data-a="parse-retry">رجوع</button></div>' +
     '<div class="sub">دي اللي فهمناه من كلامك — عدّلي أي حاجة قبل ما تتحفظ</div></div>' +
     '<main class="wrap" style="padding-top:6px;padding-bottom:30px">';
@@ -4763,14 +4800,14 @@ function viewParse(){
     '<p class="muted" style="font-size:11.5px">اللي مكتبتيهوش سايبينه فاضي، مش مخمنينه.</p></div>';
 
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">نشاطك</h3>' +
-    (!p.activity ? '<p class="muted" style="font-size:12px;margin:-2px 0 8px">ده مش واضح من كلامك — اختاري انتي.</p>' : '') +
+    (!p.activity ? gm('<p class="muted" style="font-size:12px;margin:-2px 0 8px">ده مش واضح من كلامك — اختاري انتي.</p>') : '') +
     '<div class="col">' +
     ACTIVITY.map(function(a){
       return '<button class="opt ' + (p.activity === a.id ? 'on' : '') + '" data-a="parse-act" data-v="' + a.id + '"><span class="dot"></span><span><b>' + a.label + '</b><span>' + a.note + '</span></span></button>';
     }).join('') + '</div></div>';
 
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">هدفك</h3>' +
-    (!p.goal ? '<p class="muted" style="font-size:12px;margin:-2px 0 8px">ده مش واضح من كلامك — اختاري انتي.</p>' : '') +
+    (!p.goal ? gm('<p class="muted" style="font-size:12px;margin:-2px 0 8px">ده مش واضح من كلامك — اختاري انتي.</p>') : '') +
     '<div class="col">' +
     GOALS.map(function(g){
       return '<button class="opt ' + (p.goal === g.id ? 'on' : '') + '" data-a="parse-goal" data-v="' + g.id + '"><span class="dot"></span><span><b>' + g.label + '</b><span>' + g.note + '</span></span></button>';
@@ -4781,13 +4818,13 @@ function viewParse(){
     return ids.map(function(id){ return '<span class="chip on" style="margin:0 0 6px 6px">' + esc(labelOf(src, id)) + '</span>'; }).join('');
   }
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:8px">الأكل</h3>' +
-    '<div class="list-item" style="display:block"><div class="muted" style="font-size:12.5px;margin-bottom:4px">بتحبيه</div>' + list(p.likes, FAMILIES) + '</div>' +
-    '<div class="list-item" style="display:block"><div class="muted" style="font-size:12.5px;margin-bottom:4px">ما بتحبيهوش</div>' + list(p.dislikes, FOODS) + '</div>' +
+    gm('<div class="list-item" style="display:block"><div class="muted" style="font-size:12.5px;margin-bottom:4px">بتحبيه</div>') + list(p.likes, FAMILIES) + '</div>' +
+    gm('<div class="list-item" style="display:block"><div class="muted" style="font-size:12.5px;margin-bottom:4px">ما بتحبيهوش</div>') + list(p.dislikes, FOODS) + '</div>' +
     '<div class="list-item" style="display:block"><div class="muted" style="font-size:12.5px;margin-bottom:4px">حساسية</div>' + list(p.allergies, ALLERGENS) + '</div>' +
-    '<p class="muted" style="font-size:11.5px;margin-top:8px">تقدري تعدلي الأكل في الخطوات اللي بعد كده.</p></div>';
+    gm('<p class="muted" style="font-size:11.5px;margin-top:8px">تقدري تعدلي الأكل في الخطوات اللي بعد كده.</p></div>');
 
-  h += '<button class="btn" data-a="parse-confirm">تمام، كمّلي</button>';
-  h += '<button class="btn ghost" style="margin-top:10px" data-a="parse-retry">اكتبيها تاني</button>';
+  h += gm('<button class="btn" data-a="parse-confirm">تمام، كمّلي</button>');
+  h += gm('<button class="btn ghost" style="margin-top:10px" data-a="parse-retry">اكتبيها تاني</button>');
   h += '</main></div>';
   return h;
 }
@@ -4796,11 +4833,11 @@ function parseConfirm(){
   var age = num('p-age'), hgt = num('p-height'), wgt = num('p-weight'), nm = val('p-name');
   var err = document.getElementById('p-err');
   var msg = '';
-  if(!(age >= 14 && age <= 70)) msg = 'اكتبي سن بين 14 و 70.';
-  else if(!(hgt >= 120 && hgt <= 210)) msg = 'اكتبي طول بالسنتيمتر بين 120 و 210.';
-  else if(!(wgt >= 35 && wgt <= 200)) msg = 'اكتبي وزن بالكيلو بين 35 و 200.';
-  else if(!p.activity) msg = 'اختاري نشاطك من تحت.';
-  else if(!p.goal) msg = 'اختاري هدفك من تحت.';
+  if(!(age >= 14 && age <= 70)) msg = gm('اكتبي سن بين 14 و 70.');
+  else if(!(hgt >= 120 && hgt <= 210)) msg = gm('اكتبي طول بالسنتيمتر بين 120 و 210.');
+  else if(!(wgt >= 35 && wgt <= 200)) msg = gm('اكتبي وزن بالكيلو بين 35 و 200.');
+  else if(!p.activity) msg = gm('اختاري نشاطك من تحت.');
+  else if(!p.goal) msg = gm('اختاري هدفك من تحت.');
   if(err) err.textContent = msg;
   if(msg) return;
   var d = draft();
