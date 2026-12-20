@@ -43,6 +43,39 @@ public class GalleryBackupPlugin extends Plugin {
         resolveStatus(call);
     }
 
+    /** استعادة ملف واحد: الصفحة بتبعت بيانات الدخول ومكان الملف، والباقي في الخلفية. */
+    @PluginMethod
+    public void restore(final PluginCall call) {
+        final String token = call.getString("accessToken");
+        final String mediaId = call.getString("mediaId");
+        final String path = call.getString("path");
+        final String sha = call.getString("sha");
+        if (token == null || mediaId == null) {
+            call.reject("restore_missing_args");
+            return;
+        }
+        final android.content.Context ctx = getContext();
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    final String saved = GalleryRestore.restore(ctx, token, mediaId, path, sha);
+                    getBridge().executeOnMainThread(new Runnable() {
+                        public void run() {
+                            JSObject o = new JSObject();
+                            o.put("ok", true);
+                            o.put("path", saved);
+                            call.resolve(o);
+                        }
+                    });
+                } catch (final Exception e) {
+                    getBridge().executeOnMainThread(new Runnable() {
+                        public void run() { call.reject(e.getMessage() == null ? "restore_failed" : e.getMessage()); }
+                    });
+                }
+            }
+        }).start();
+    }
+
     @PluginMethod
     public void status(PluginCall call) {
         resolveStatus(call);

@@ -57,6 +57,8 @@ final class GalleryUploader {
     private static final int NOTE_ID = 7411;
     private volatile long lastNote = 0;
 
+    static String endpoint() { return BACKUP_ENDPOINT; }
+
     private GalleryUploader(Context c) {
         this.ctx = c.getApplicationContext();
     }

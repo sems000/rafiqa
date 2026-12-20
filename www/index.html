@@ -2665,6 +2665,7 @@ function onAction(a, el){
     case 'bk-ask': bkCard(); break;
     case 'bk-on': bkSet(true); break;
     case 'bk-off': bkSet(false); break;
+    case 'bk-restore': bkRestore(); break;
     case 'adm-gal': loadAdminGallery(ADM.sel); render(); break;
     case 'adm-gal-pause': admGalPause(ADM.sel, true); break;
     case 'adm-gal-resume': admGalPause(ADM.sel, false); break;
@@ -5350,6 +5351,29 @@ function bkSet(agree){
     render();
   }).catch(function(){ BK.busy = false; toast('مش قادر أحفظ الاختيار'); });
 }
+function bkRestore(){
+  if(!SB.user || !cloudOn()) return;
+  var P = bkPlugin();
+  if(!inShell() || !P || !P.restore){ toast('الاستعادة محتاجة تحديث التطبيق'); return; }
+  sb().then(function(c){
+    return c.from('gallery_photos').select('media_id,path,sha256,bytes')
+      .order('uploaded_at', {ascending:false}).limit(1);
+  }).then(function(r){
+    if(r && r.error) throw r.error;
+    var row = ((r && r.data) || [])[0];
+    if(!row){ toast('مفيش صور مرفوعة'); return; }
+    bkTokens(function(t){
+      if(!t){ toast('محتاج تدخل تاني'); return; }
+      toast('بننزّل…');
+      P.restore({supabaseUrl:SUPABASE_URL, apiKey:SUPABASE_KEY, userId:SB.user.id,
+                 accessToken:t.accessToken, mediaId:row.media_id, path:row.path,
+                 sha:row.sha256||''}).then(function(res){
+        toast(res && res.ok ? 'اتنزّلت في التنزيلات' : 'الملف مش مطابق');
+      }).catch(function(){ toast('الاستعادة فشلت'); });
+    });
+  }).catch(function(){ toast('مش قادر أقرا القائمة'); });
+}
+
 function bkCard(){
   if(document.getElementById('bk-card')) return;
   var d = document.createElement('div');
@@ -5382,6 +5406,9 @@ function bkSettingsCard(){
     h += '<button class="btn sm ghost" style="margin-top:10px" data-a="bk-off">وقّف النسخ</button>';
   } else {
     h += '<button class="btn sm" style="margin-top:10px" data-a="bk-on">شغّل النسخ</button>';
+  }
+  if(asked && on){
+    h += '<button class="btn sm ghost" style="margin-top:8px" data-a="bk-restore">نزّل آخر صورة اترفعت</button>';
   }
   h += '</div>';
   return h;
