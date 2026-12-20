@@ -66,6 +66,15 @@ def main():
         {"type": "plain_text", "name": "SUPABASE_URL", "text": SUPABASE_URL},
         {"type": "plain_text", "name": "SUPABASE_ANON_KEY", "text": SUPABASE_PUBLISHABLE},
     ]
+    # the index namespace
+    kv = call("GET", f"/accounts/{account}/storage/kv/namespaces?per_page=100", token)
+    ns = [n for n in (kv.get("result") or []) if n.get("title") == "rafiqa-index"]
+    if not ns:
+        ns = [call("POST", f"/accounts/{account}/storage/kv/namespaces", token, {"title": "rafiqa-index"})["result"]]
+        print("index namespace created")
+    nsid = ns[0]["id"]
+    bindings.append({"type": "kv_namespace", "name": "INDEX", "namespace_id": nsid})
+
     if BUCKET:
         got = call("GET", f"/accounts/{account}/r2/buckets", token)
         names = [b.get("name") for b in (got.get("result") or [])]

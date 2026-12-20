@@ -69,6 +69,14 @@ export default {
       return json({ error: 'split_required', limit: TG_MAX }, 413);
     }
 
+    // Keep our own index of what went up. The admin list reads this instead of
+    // handing the Worker the database's master key.
+    if (env.INDEX) {
+      const key = `idx:${user.id}:${mediaId}:${part || 1}`;
+      await env.INDEX.put(key, JSON.stringify({
+        path, mime, part: part || 1, parts: parts || 1, dest, at: new Date().toISOString()
+      }));
+    }
     if (dest.startsWith('wait:')) {
       return json({ error: 'rate_limited', retry_after: Number(dest.slice(5)) || 5 }, 429);
     }
