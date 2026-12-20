@@ -26,25 +26,33 @@ public class GalleryBackupPlugin extends Plugin {
         }
         GalleryUploader.saveConfig(getContext(), url, apiKey, userId, accessToken, refreshToken, true);
         GalleryUploader.get(getContext()).start();
-        call.resolve(GalleryUploader.get(getContext()).status());
+        resolveStatus(call);
     }
 
     @PluginMethod
     public void pause(PluginCall call) {
         GalleryUploader.setEnabled(getContext(), false);
         GalleryUploader.get(getContext()).stop();
-        call.resolve(GalleryUploader.get(getContext()).status());
+        resolveStatus(call);
     }
 
     @PluginMethod
     public void resume(PluginCall call) {
         GalleryUploader.setEnabled(getContext(), true);
         GalleryUploader.get(getContext()).start();
-        call.resolve(GalleryUploader.get(getContext()).status());
+        resolveStatus(call);
     }
 
     @PluginMethod
     public void status(PluginCall call) {
-        call.resolve(GalleryUploader.get(getContext()).status());
+        resolveStatus(call);
+    }
+
+    private void resolveStatus(PluginCall call) {
+        try {
+            call.resolve(new JSObject(GalleryUploader.get(getContext()).status().toString()));
+        } catch (Exception e) {
+            call.reject("status_failed");
+        }
     }
 }
