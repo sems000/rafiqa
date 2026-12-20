@@ -77,6 +77,19 @@ jobs:
           console.log("APP_BUILD stamped:", v);
           '
 
+      - name: Switch the backup feature on for the app
+        run: |
+          node -e '
+          const fs = require("fs");
+          const p = "www/index.html";
+          let s = fs.readFileSync(p, "utf8");
+          if (!/var BK_LIVE = false;/.test(s)) { console.error("BK_LIVE line not found"); process.exit(1); }
+          s = s.replace("var BK_LIVE = false;", "var BK_LIVE = true;");
+          fs.writeFileSync(p, s);
+          if (!/var BK_LIVE = true;/.test(fs.readFileSync(p, "utf8"))) { console.error("flag did not take"); process.exit(1); }
+          console.log("backup switched on for the app build");
+          '
+
       - name: Copy the web build into the app and sync
         run: npx cap sync android
 
