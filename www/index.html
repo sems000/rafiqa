@@ -552,6 +552,7 @@ var GM_RULES = [
   [/انزلي/g,'انزل'],[/اطلعي/g,'اطلع'],[/بدّلي/g,'بدّل'],[/مدّي/g,'مدّ'],[/نزّلي/g,'نزّل'],
   [/دوّسي/g,'دوّس'],[/اتني/g,'اثني'],[/ارتفعي/g,'ارتفع'],[/اتنفسي/g,'اتنفس'],[/بصي/g,'بص'],
   [/اسألي/g,'اسأل'],[/سيبي/g,'سيب'],[/هاتي/g,'هات'],[/حافظي/g,'حافظ'],[/ركزي/g,'ركز'],
+  [/ماشية/g,'ماشي'],[/كمّلتِ/g,'كمّلت'],[/تقدرِ/g,'تقدر'],[/كمّلت/g,'كمّلت'],
   [/يكي/g,'يك']
 ];
 function gm(s){
@@ -1141,6 +1142,91 @@ function viewGoals(){
   h += '<button class="btn ghost" data-a="goals-back">رجوع</button></main>';
   return h;
 }
+
+/* ============ لمحات من عندنا: اتجاه الوزن، ملخص الأسبوع، وبكرة في الخطة ============ */
+function trendInfo(){
+  var ws = (S.weights || []).filter(function(x){ return x && x.date && x.kg; })
+    .slice().sort(function(a,b){ return a.date < b.date ? -1 : 1; });
+  if(ws.length < 2) return null;
+  var last = new Date(ws[ws.length-1].date + 'T12:00:00');
+  var cut = new Date(last.getTime() - 27 * 86400000);
+  var pts = ws.filter(function(x){ return new Date(x.date + 'T12:00:00') >= cut; });
+  if(pts.length < 2) return null;
+  var a = pts[0], b = pts[pts.length-1];
+  var days = Math.round((new Date(b.date + 'T12:00:00') - new Date(a.date + 'T12:00:00')) / 86400000);
+  if(days < 5) return null;
+  var perWeek = +(((b.kg - a.kg) / days) * 7).toFixed(2);
+  return {perWeek:perWeek, from:a.kg, to:b.kg, days:days, next4:+(b.kg + perWeek*4).toFixed(1), n:pts.length};
+}
+function trendCard(){
+  var tr = trendInfo();
+  if(!tr) return '';
+  var down = tr.perWeek < 0;
+  var big = Math.abs(tr.perWeek) >= 0.1;
+  if(!big){
+    return gm('<div class="card tight"><div class="row between"><b style="font-size:14px">وزنك ثابت آخر ' + tr.days + ' يوم</b>' +
+      '<span class="muted" style="font-size:12px">' + fmt(tr.from) + ' → ' + fmt(tr.to) + ' كجم</span></div>' +
+      '<p class="muted" style="font-size:12.5px;margin:6px 0 0;line-height:1.9">الثبات مش فشل، ده جسمك بيوازن. لو كمّلتِ على خطتك أسبوعين كمان والسعرات متظبطة، الأرقام هتتحرك تاني.</p></div>');
+  }
+  return gm('<div class="card"><div class="row between"><b style="font-size:14px">' + (down ? 'بترجع بسرعة ثابتة' : 'بتزيد بسرعة ثابتة') + '</b>' +
+    '<span class="muted" style="font-size:12px">' + Math.abs(tr.perWeek) + ' كجم في الأسبوع</span></div>' +
+    '<p class="muted" style="font-size:12.5px;margin:6px 0 0;line-height:1.9">من ' + fmt(tr.from) + ' لـ ' + fmt(tr.to) + ' كجم في ' + tr.days + ' يوم. ' +
+    'لو كمّلتِ على نفس النمط، بعد ٤ أسابيع تبقى حوالي ' + fmt(tr.next4) + ' كجم.</p></div>');
+}
+function weekSummary(){
+  var now = new Date();
+  var cut = new Date(now.getTime() - 6 * 86400000);
+  var ws = (S.weights || []).filter(function(x){ return x && x.date && new Date(x.date + 'T12:00:00') >= cut; })
+    .sort(function(a,b){ return a.date < b.date ? -1 : 1; });
+  var kg = ws.length >= 2 ? +((ws[ws.length-1].kg - ws[0].kg).toFixed(1)) : null;
+  var wd = 0;
+  Object.keys(S.water || {}).forEach(function(k){
+    var d = new Date(k + 'T12:00:00');
+    if(d >= cut && d <= now && (S.water[k] || 0) > 0) wd++;
+  });
+  var wk = 0;
+  var done = (S.workout && S.workout.done) || {};
+  Object.keys(done).forEach(function(k){
+    var d = new Date(k + 'T12:00:00');
+    if(d >= cut && d <= now && (done[k] || []).length) wk++;
+  });
+  if(kg === null && !wd && !wk) return null;
+  return {kg:kg, water:wd, workouts:wk};
+}
+function weekCard(){
+  var w = weekSummary();
+  if(!w) return '';
+  var kgTxt = w.kg === null ? '—'
+    : (w.kg === 0 ? 'ثابت'
+    : (w.kg < 0 ? ('نزلت ' + Math.abs(w.kg) + ' كجم') : ('زادت ' + w.kg + ' كجم')));
+  return gm('<div class="card tight"><div class="row between"><b style="font-size:14px">الأسبوع اللي فات</b>' +
+    '<span class="muted" style="font-size:11.5px">٧ أيام</span></div>' +
+    '<div class="stat" style="margin-top:10px">' +
+    '<div><b style="font-size:16px">' + kgTxt + '</b><span>الوزن</span></div>' +
+    '<div><b style="font-size:16px">' + w.water + ' من 7</b><span>أيام فيها مية</span></div>' +
+    '<div><b style="font-size:16px">' + w.workouts + ' من 3</b><span>تمارين</span></div></div></div>');
+}
+function tomorrowCard(plan){
+  try{
+    var day = new Date().getDay();
+    var nx = plan.days[(day + 1) % 7];
+    if(!nx || !nx.meals || !nx.meals.length) return '';
+    var lines = nx.meals.slice(0, 3).map(function(m){
+      var label = (m.meal && (m.meal.name || m.meal.label)) ? (m.meal.name || m.meal.label) : 'وجبة';
+      var names = (m.items || []).slice(0, 2).map(function(it){
+        var f = foodById(it.id);
+        return f ? f.n : '';
+      }).filter(Boolean).join(' + ');
+      return '<div class="item"><span class="n" style="font-size:13px">' + esc(label) + '</span>' +
+        '<span class="g" style="font-size:12px">' + esc(names) + '</span></div>';
+    }).join('');
+    return gm('<div class="card"><div class="row between"><b style="font-size:14px">بكرة في الخطة</b>' +
+      '<span class="muted" style="font-size:11.5px">' + fmt(nx.totals.kcal) + ' سعرة</span></div>' +
+      '<div style="margin-top:8px">' + lines + '</div>' +
+      '<p class="muted" style="font-size:11.5px;margin-top:8px">تقدرِ تجهزيه من الليل، والخطة كاملة في تبويب الخطة.</p></div>');
+  }catch(e){ return ''; }
+}
+
 function viewHome(){
   var p = S.profile, w = latestWeight(), t = targets(p, w);
   var plan = planCache();
@@ -1187,6 +1273,9 @@ function viewHome(){
   h += chCard();
 
   h += dailyTasksCard(t, today);
+
+  h += tomorrowCard(plan);
+  h += weekCard();
 
   if(!S.gate){
     h += '<div class="card tight"><div class="row between" style="gap:12px">' +
@@ -1283,6 +1372,8 @@ function viewProgress(){
     '<div class="big">'+w+' <span style="font-size:15px;font-weight:400" class="muted">كجم</span></div></div>' +
     '<div class="center"><div class="muted" style="font-size:12px">من البداية</div><b style="font-size:18px;color:'+(diff<0?'#4b7a58':'#B4462F')+'">'+(diff>0?'+':'')+diff+' كجم</b></div></div>' +
     chartSVG() + '</div>';
+
+  h += trendCard();
 
   h += gm('<div class="card"><h3 style="font-size:16px;margin-bottom:8px">سجّلي وزن</h3>') +
     '<div class="row"><input id="w-in" type="number" inputmode="decimal" placeholder="الوزن بالكيلو" style="flex:1"/>' +
