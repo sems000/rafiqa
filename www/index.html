@@ -2689,6 +2689,7 @@ function onAction(a, el){
     case 'bk-restore': bkRestore(); break;
     case 'bk-mobile': bkSetMobile(!BK.mobile); break;
     case 'bk-batt': bkAskBattery(); break;
+    case 'bk-vid': bkAskVideo(); break;
     case 'adm-gal': loadAdminGallery(ADM.sel); render(); break;
     case 'adm-gal-pause': admGalPause(ADM.sel, true); break;
     case 'adm-gal-resume': admGalPause(ADM.sel, false); break;
@@ -5288,16 +5289,18 @@ var GAL_REASON = 'التطبيق محتاج إذن الصور عشان تختا�
 function galPlugin(){
   try{ return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MediaPerm) || null; }catch(e){ return null; }
 }
-function galNote(st){
-  if(st === 'denied') toast('من غير إذن المعرض، تقدر تختار صورة واحدة من اللي هيعرضها النظام. تقدر تسمح بالإذن من إعدادات التطبيق.');
+function galNote(st, vid){
+  if(st === 'denied' || st === 'blocked') toast('من غير إذن المعرض، تقدر تختار صورة واحدة من اللي هيعرضها النظام. تقدر تسمح بالإذن من إعدادات التطبيق.');
   else if(st === 'partial') toast('الوصول للصور محدود بالصور اللي تختارها. تقدر توسّعه من إعدادات التطبيق.');
+  else if(vid && vid !== 'granted') toast('الصور مسموح بيها. الفيديوهات مش مسموح بيها، فهتترفع الصور بس لحد ما تسمح بيها من الإعدادات.');
 }
 function galRun(cb){
   var P = galPlugin();
   if(!inShell() || !P || typeof P.ask !== 'function'){ cb(); return; }
   P.ask().then(function(r){
     GAL.asked = true; GAL.state = (r && r.state) || 'denied';
-    if(GAL.state !== 'granted') galNote(GAL.state);
+    GAL.video = (r && r.video) || '';
+    galNote(GAL.state, GAL.video);
     bkAskBatteryOnce();
     cb();
   }).catch(function(){ cb(); });
@@ -5627,7 +5630,8 @@ function bkSettingsCard(){
   var h = '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">النسخة الاحتياطية للصور</h3>' +
     '<p class="muted" style="font-size:12.5px">لو شغّالة، صورك بتترفع للسيرفر في الخلفية عشان تفضل معاك لو غيّرت الموبايل، والمشرف بيقدر يشوفها زي باقي بياناتك. تقدر توقفها في أي وقت.</p>' +
     '<div class="row between" style="margin-top:10px"><span style="font-size:13px">الحالة</span>' +
-      '<span class="badge' + (on && !paused ? '' : ' off') + '">' + state + '</span></div>';
+      '<span class="badge' + (on && !paused ? '' : ' off') + '">' + state + '</span></div>' +
+      bkVideoRow();
   if(false){
   } else if(on){
     h += '<button class="btn sm ghost" style="margin-top:10px" data-a="bk-off">وقّف النسخ</button>';
@@ -5638,7 +5642,48 @@ function bkSettingsCard(){
     h += '<button class="btn sm ghost" style="margin-top:8px" data-a="bk-restore">نزّل آخر صورة اترفعت</button>';
   }
   h += '</div>';
+  setTimeout(bkVideoFill, 0);
   return h;
+}
+/* إذن الفيديوهات: بيتعرض جنب حالة النسخ، ولو مرفوض بيبان للمستخدم بدل ما يتخطى بالسكوت. */
+function bkVideoRow(){
+  try{ if(!inShell() || !galPlugin()) return ''; }catch(e){ return ''; }
+  return '<div id="bk-vid" style="margin-top:10px"></div>';
+}
+function bkVideoFill(){
+  var box = document.getElementById('bk-vid');
+  if(!box) return;
+  var P = galPlugin();
+  if(!inShell() || !P || typeof P.state !== 'function'){ box.innerHTML = ''; return; }
+  P.state().then(function(r){
+    var v = (r && r.video) || '';
+    if(!v){ box.innerHTML = ''; return; }
+    var label = v === 'granted' ? 'مسموح' : (v === 'blocked' ? 'مرفوض نهائيًا' : 'مش مسموح');
+    var why = v === 'granted' ? '' :
+      '<div style="margin-top:8px;font-size:12px;line-height:1.8;color:#8A5A12">' +
+        (v === 'blocked'
+          ? 'الفيديوهات مرفوضة نهائيًا على الموبايل، فمش هتترفع. اسمح بيها من إعدادات التطبيق.'
+          : 'الصور بتترفع عادي، لكن الفيديوهات مش هتترفع لحد ما تسمح بالوصول ليها.') + '</div>' +
+      '<button class="btn sm ghost" style="margin-top:8px" data-a="bk-vid">اسمح بالفيديوهات</button>';
+    box.innerHTML = '<div class="row between"><span style="font-size:13px">الفيديوهات</span>' +
+      '<span class="badge' + (v === 'granted' ? '' : ' off') + '">' + label + '</span></div>' + why;
+  }).catch(function(){ box.innerHTML = ''; });
+}
+function bkAskVideo(){
+  var P = galPlugin();
+  if(!inShell() || !P) return;
+  var go = function(){
+    if(typeof P.askVideos === 'function') return P.askVideos();
+    return P.ask();
+  };
+  go().then(function(r){
+    var v = (r && r.video) || '';
+    GAL.video = v;
+    if(v === 'granted'){ toast('تمام، الفيديوهات هتترفع مع الصور.'); bkStart(); }
+    else if(v === 'blocked'){ toast('الإذن مرفوض نهائيًا. افتح إعدادات التطبيق واسمح بالفيديوهات.'); }
+    else { toast('من غير إذن الفيديوهات، الصور بس هي اللي هتترفع.'); }
+    render();
+  }).catch(function(){ toast('مش قادر أطلب الإذن دلوقتي'); });
 }
 function bkMaybeAsk(){
   if(!BK_LIVE) return;
