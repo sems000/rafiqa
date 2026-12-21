@@ -1847,6 +1847,7 @@ function viewProfile(){
     '<p class="muted" style="font-size:12.5px">لو محتاجة مساعدة، أو عايزة نغيّر أو نمسح حاجة في بياناتك، ابعتي لنا من هنا. تقدر كمان توقفي النسخة الاحتياطية أو تحذفي حسابك في أي وقت من نفس الشاشة.</p>' +
     '<button class="btn sm" style="margin-top:10px" data-a="sup-tg">كلّمينا على تليجرام</button>' +
     (SUPPORT_MAIL ? '<a class="btn sm ghost" style="margin-top:8px;display:block;text-align:center;text-decoration:none" href="mailto:' + SUPPORT_MAIL + '">ابعتيلنا إيميل</a>' : '') +
+    '<button class="btn sm ghost" style="margin-top:8px;color:#B4463F" data-a="acct-del">احذفي حسابي وكل بياناتي</button>' +
     '</div>' +
     '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">إشعار الخصوصية</h3>' +
     '<p class="muted" style="font-size:12.5px">الإشعار كامل متاح في أي وقت، وتقدري ترجعيه هنا.</p>' +
@@ -2682,6 +2683,7 @@ function onAction(a, el){
     case 'bk-on': bkSet(true); break;
     case 'bk-off': bkSet(false); break;
     case 'sup-tg': pvSupport(); break;
+    case 'acct-del': doDeleteAccount(); break;
     case 'notice-open': S.ui.screen = 'notice'; save(); render(); break;
     case 'notice-back': S.ui.screen = null; save(); render(); break;
     case 'bk-restore': bkRestore(); break;
