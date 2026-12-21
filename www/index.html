@@ -5377,6 +5377,7 @@ function bkSet(agree){
   sb().then(function(c){ return c.from('profiles').update(patch).eq('id', SB.user.id); }).then(function(r){
     if(r && r.error) throw r.error;
     BK.busy = false;
+    BK.row = (function(){ var r = {}; for(var k in (BK.row||{})) r[k] = BK.row[k]; for(var k2 in patch) r[k2] = patch[k2]; return r; })();
     if(agree){
       BK.consented = true;
       galRun(function(){ bkStart(); });
