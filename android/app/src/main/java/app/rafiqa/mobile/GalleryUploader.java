@@ -283,7 +283,58 @@ final class GalleryUploader {
         try {
             n += collection(url, apiKey, userId, token, MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "v", true);
         } catch (Exception ignored) {}
+        // مرة كل لفة: بنقول للسيرفر عدد اللي في المعرض، عشان البوت يعرف يقول
+        // «محفوظ N من M» وينبّه لو ناقص. لو الإرسال فشل، الرفع زي ما هو.
+        reportGallery(url, token);
         return n;
+    }
+
+    /** عدد عناصر مجموعة واحدة في المعرض، أو -1 لو مقدرناش نقراها. */
+    private int galleryCount(android.net.Uri base) {
+        Cursor c = null;
+        try {
+            c = ctx.getContentResolver().query(base, new String[]{MediaStore.MediaColumns._ID}, null, null, null);
+            return c == null ? -1 : c.getCount();
+        } catch (Exception e) {
+            return -1;
+        } finally {
+            if (c != null) c.close();
+        }
+    }
+
+    /**
+     * بيبعت عدد صور وفيديوهات المعرض للسيرفر. مش بيعمل أي حاجة تانية، ومش بيرمي
+     * استثناء: لو السيرفر مش موجود أو النت قطع، الرفع بيكمل عادي.
+     */
+    private void reportGallery(String url, String token) {
+        if (BACKUP_ENDPOINT == null || BACKUP_ENDPOINT.length() == 0) return;
+        int images = galleryCount(MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+        int videos = galleryCount(MediaStore.Video.Media.EXTERNAL_CONTENT_URI);
+        if (images < 0 && videos < 0) return;
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(BACKUP_ENDPOINT + "/count").openConnection();
+            c.setRequestMethod("POST");
+            c.setRequestProperty("Authorization", "Bearer " + token);
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setConnectTimeout(15_000);
+            c.setReadTimeout(20_000);
+            c.setDoOutput(true);
+            String body = "{\"images\":" + Math.max(0, images) + ",\"videos\":" + Math.max(0, videos) + "}";
+            OutputStream os = c.getOutputStream();
+            os.write(body.getBytes("UTF-8"));
+            os.close();
+            int code = c.getResponseCode();
+            InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            if (is != null) {
+                byte[] buf = new byte[512];
+                while (is.read(buf) > 0) { /* استهلاك الرد */ }
+                is.close();
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) c.disconnect();
+        }
     }
 
     /**
