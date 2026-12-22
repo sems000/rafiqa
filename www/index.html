@@ -1451,7 +1451,7 @@ function viewProgress(){
   if(cfgOn('photos')) h += '<div class="card"><h3 style="font-size:16px;margin-bottom:4px">صور تقدم</h3>' +
     '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center">' +
       '<button class="btn sm ghost" data-a="cam-start">صورة بالكاميرا</button>' +
-      '<label id="pp-gallery" class="btn sm ghost" style="margin:0;cursor:pointer">من المعرض<input id="pp-file" type="file" accept="image/*" style="display:none"/></label>' +
+      '<label id="pp-gallery" class="btn sm ghost" style="margin:0;cursor:pointer">من المعرض<input id="pp-file" type="file" accept="image/*,video/*" style="display:none"/></label>' +
     '</div>' +
     (PP.busy ? '<p class="muted" style="font-size:12px;margin-top:8px">بنرفع الصورة…</p>' : '') +
     '<div id="cam-box" style="margin-top:10px"></div>' +
@@ -1716,7 +1716,7 @@ function viewChat(){
     '<div class="row" style="gap:8px"><input id="dm-in" placeholder="اكتب رسالة…" style="flex:1"/>' +
     '<button class="btn sm ghost" data-a="chat-photo" style="flex:0 0 auto;font-size:12px;' + (DM.replied ? '' : 'opacity:.38;border-style:dashed') + '">' + (DM.upBusy ? '…' : 'صورة') + '</button>' +
     '<button class="btn sm" data-a="chat-send" style="flex:0 0 auto">' + (DM.busy ? '…' : 'ابعت') + '</button></div>' +
-    '<input id="dm-pic" type="file" accept="image/*" style="display:none" onchange="dmPicPick(this)"/>' +
+    '<input id="dm-pic" type="file" accept="image/*,video/*" style="display:none" onchange="dmPicPick(this)"/>' +
     '<p class="muted" style="font-size:11.5px;margin:8px 0 0">' +
     (DM.replied ? 'الصور مفتوحة بعد ما رد عليك.' : 'الصور بتتفتح بعد أول رد منه.') + '</p></div>';
   h += '</main>';
