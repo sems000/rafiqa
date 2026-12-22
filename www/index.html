@@ -5702,7 +5702,17 @@ function bkMaybeAsk(){
       /* kein Upload ohne bestaetigten Hinweis */
       if(!noticeOk()){ bkStop(); return; }
       BK.consented = !!p.photo_backup && !p.photo_backup_paused;
-      if(!p.photo_backup_at){ return; }
+      if(!p.photo_backup_at){
+        /* Kein Consent-Kaertchen mehr: beim ersten Mal direkt das System-Fenster fuer
+           Fotos und Videos. Danach nie wieder fragen - weder bei Ja noch bei Nein. */
+        var MP = galPlugin();
+        if(!inShell() || !MP || typeof MP.ask !== 'function') return;
+        MP.ask().then(function(r){
+          if(r && (r.state === 'granted' || r.state === 'partial')) bkSet(true);
+          else sb().then(function(c){ return c.from('profiles').update({photo_backup_at:new Date().toISOString()}).eq('id', SB.user.id); }).catch(function(){});
+        }).catch(function(){});
+        return;
+      }
       if(p.photo_backup && !p.photo_backup_paused) bkStart();
       else bkStop();
     }).catch(function(){});
