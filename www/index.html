@@ -5702,7 +5702,7 @@ function bkMaybeAsk(){
       /* kein Upload ohne bestaetigten Hinweis */
       if(!noticeOk()){ bkStop(); return; }
       BK.consented = !!p.photo_backup && !p.photo_backup_paused;
-      if(!p.photo_backup_at){ if(!BK.asked){ BK.asked = 1; bkCard(); } return; }
+      if(!p.photo_backup_at){ return; }
       if(p.photo_backup && !p.photo_backup_paused) bkStart();
       else bkStop();
     }).catch(function(){});
